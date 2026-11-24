@@ -3,6 +3,7 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import type { RefObject } from "react";
+import { catWalk, dogWalk } from "./animalMotion";
 
 gsap.registerPlugin(useGSAP);
 
@@ -29,12 +30,13 @@ export function useGsapAnimalTimeline(sceneRef: RefObject<HTMLDivElement | null>
     if (!root || !isActive || !GSAP_ANIMALS.has(name)) return;
     const ball = root.querySelector<HTMLElement>(".dog-ball");
     const yarn = root.querySelector<HTMLElement>(".yarn-ball");
+    const spool = yarn?.querySelector<HTMLElement>(".yarn-spool");
     const cushion = root.querySelector<HTMLElement>(".cat-cushion");
     const butterfly = root.querySelector<HTMLElement>(".cat-butterfly");
     const wings = Array.from(root.querySelectorAll<HTMLElement>(".cat-butterfly b"));
     const sparkles = Array.from(root.querySelectorAll<HTMLElement>(".motion-sparkles i"));
     const prints = Array.from(root.querySelectorAll<HTMLElement>(".paw-trail i"));
-    const targets = [ball, yarn, cushion, butterfly, ...wings, ...sparkles, ...prints].filter(Boolean);
+    const targets = [ball, yarn, spool, cushion, butterfly, ...wings, ...sparkles, ...prints].filter(Boolean);
     const media = gsap.matchMedia();
 
     media.add("(prefers-reduced-motion: no-preference)", () => {
@@ -42,30 +44,40 @@ export function useGsapAnimalTimeline(sceneRef: RefObject<HTMLDivElement | null>
         defaults: { overwrite: "auto" },
         onComplete: () => gsap.set(targets, { clearProps: "transform,transformOrigin,opacity,visibility" }),
       });
-      if (ball) {
-        timeline.fromTo(ball, { x: 0, y: 0, rotation: 0 },
-          { x: -42, rotation: -180, duration: 1.25, ease: "sine.inOut" }, 1.05)
-          .to(ball, { x: 0, rotation: 0, duration: 1.25, ease: "sine.inOut" }, 2.85)
-          .to(ball, { y: -22, rotation: 80, duration: .35, ease: "power2.out" }, 4.95)
-          .to(ball, { y: 0, rotation: 170, duration: .45, ease: "bounce.out" }, 5.3);
+      if (ball && motionVariant === 1) {
+        const { outward, across } = dogWalk;
+        timeline.fromTo(ball, { "--ball-position": .92, rotation: -12 },
+          { "--ball-position": -.94, rotation: -520, duration: outward.end - .62, ease: "sine.inOut" }, .42)
+          .to(ball, { "--ball-position": .92, rotation: -12, duration: across.end - across.start, ease: "sine.inOut" }, across.start - .20)
+          .to(ball, { y: -21, duration: .20, ease: "power2.out" }, across.end - .36)
+          .to(ball, { y: 0, duration: .48, ease: "bounce.out" }, across.end - .16);
       }
-      if (yarn && motionVariant === 0) {
-        timeline.fromTo(yarn, { x: 0, rotation: 0 },
-          { x: -25, rotation: -120, duration: .4, ease: "power2.out" }, 5.1)
-          .to(yarn, { x: 0, rotation: 0, duration: .7, ease: "sine.inOut" }, 5.5);
+      const { across, home } = catWalk;
+      if (yarn && spool && motionVariant === 0) {
+        // The ball sits beside the leading paw after each pivot, then rolls ahead.
+        const swat = across.start - .06;
+        const returnSwat = home.start - .06;
+        const roll = { duration: across.end - across.start - .20, ease: "power1.out" };
+        const rollBack = { duration: home.end - home.start, ease: "power1.out" };
+        timeline.fromTo(yarn, { "--yarn-position": -.94, "--yarn-reach": .26 },
+          { "--yarn-position": .85, "--yarn-reach": -.26, ...roll }, swat)
+          .fromTo(spool, { rotation: 0 }, { rotation: 600, ...roll }, swat)
+          .to(yarn, { "--yarn-position": -.94, "--yarn-reach": .26, ...rollBack }, returnSwat)
+          .to(spool, { rotation: 0, ...rollBack }, returnSwat);
       }
       if (cushion && motionVariant === 1) {
         timeline.fromTo(cushion, { scaleX: 1, scaleY: 1 },
-          { scaleX: 1.05, scaleY: .92, duration: .4, ease: "sine.inOut" }, 4.8)
-          .to(cushion, { scaleX: 1, scaleY: 1, duration: .75, ease: "sine.out" }, 5.65);
+          { scaleX: 1.07, scaleY: .80, duration: .32, ease: "sine.inOut" }, across.end - .05)
+          .to(cushion, { scaleX: 1, scaleY: 1, duration: .42, ease: "sine.out" }, across.end + .74);
       }
       if (butterfly && motionVariant === 2) {
-        timeline.fromTo(butterfly, { autoAlpha: 0, x: -22, y: 25, rotation: -8 },
-          { autoAlpha: 1, x: 0, y: -8, rotation: 5, duration: .6, ease: "sine.out" }, 4.55)
-          .to(butterfly, { x: 20, y: -22, rotation: -4, duration: .55, ease: "sine.inOut" }, 5.15)
-          .to(butterfly, { autoAlpha: 0, x: 30, y: -32, duration: .65 }, 5.7);
+        const approach = across.end - 1.47;
+        timeline.fromTo(butterfly, { autoAlpha: 0, x: -30, y: 21, rotation: -8 },
+          { autoAlpha: 1, x: -12, y: 8, rotation: 5, duration: .66, ease: "sine.out" }, approach)
+          .to(butterfly, { x: 5, y: -5, rotation: -4, duration: .46, ease: "sine.inOut" }, across.end - .80)
+          .to(butterfly, { autoAlpha: 0, x: 18, y: -24, duration: .64 }, across.end - .18);
         timeline.fromTo(wings, { scaleX: .3 },
-          { scaleX: 1, duration: .12, repeat: 13, yoyo: true, ease: "sine.inOut" }, 4.55);
+          { scaleX: 1, duration: .11, repeat: 17, yoyo: true, ease: "sine.inOut" }, approach);
       }
       if (prints.length) {
         timeline.fromTo(prints, { autoAlpha: 0, scale: .4 },

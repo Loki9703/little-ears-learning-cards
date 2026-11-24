@@ -2,6 +2,22 @@ import type { ArtworkRig } from "./dinosaurRenderer";
 import type { MouthRig } from "./dinosaurMotion";
 
 export const ANIMAL_ACTION_SECONDS = 6.4;
+export const dogWalk = {
+  outward: { start: .82, end: 2.34 },
+  across: { start: 2.94, end: 5.50 },
+  home: { start: 6.10, end: 7.58 },
+};
+export const DOG_ACTION_SECONDS = dogWalk.home.end + .48;
+// The kitten pauses at the far end to play before making the same trip home.
+export const catPlayEnd = dogWalk.across.end + 1.16;
+export const catWalk = {
+  outward: dogWalk.outward,
+  across: dogWalk.across,
+  home: { start: catPlayEnd + .60, end: catPlayEnd + .60 + (dogWalk.home.end - dogWalk.home.start) },
+};
+export const CAT_ACTION_SECONDS = catWalk.home.end + .48;
+export const CAT_POUNCE_HEIGHT = .23;
+export const PET_REST_HEADING = -.54;
 
 type AnimalProfile = {
   slug: string;
@@ -12,8 +28,8 @@ type AnimalProfile = {
 };
 
 export const animalProfiles: Record<string, AnimalProfile> = {
-  小狗: { slug: "dog", gait: "walk", distance: .22, steps: 3, facing: -1 },
-  小猫: { slug: "cat", gait: "walk", distance: .22, steps: 3, facing: -1 },
+  小狗: { slug: "dog", gait: "walk", distance: .94, steps: 4, facing: -1 },
+  小猫: { slug: "cat", gait: "walk", distance: .94, steps: 3, facing: -1 },
   小鸭: { slug: "duck", gait: "waddle", distance: .21, steps: 3, facing: -1 },
   小牛: { slug: "cow", gait: "amble", distance: .15, steps: 2, facing: -1 },
   小羊: { slug: "sheep", gait: "hop", distance: .19, steps: 2, facing: -1 },
@@ -37,13 +53,6 @@ export const animalProfiles: Record<string, AnimalProfile> = {
 // Joint coordinates are measured on the existing 128 × 128 Noto illustrations.
 // The other animals keep their original multi-part Lottie expressions.
 export const animalRigs: Record<string, ArtworkRig> = {
-  cat: {
-    head: [.35, .28, .33, .3], neck: [.43, .55],
-    tail: [.85, .4, .15, .21], tailPivot: [.755, .54],
-    feet: [.433, .945, .705, .93], farFeet: [.34, .922, .63, .92],
-    eye: [.327, .312, .032, .04],
-    accent: { region: [.31, .13, .09, .1], pivot: [.33, .205] },
-  },
   duck: {
     head: [.36, .21, .28, .26], neck: [.392, .405],
     tail: [.83, .485, .15, .2], tailPivot: [.7, .65],
@@ -73,7 +82,6 @@ export const animalRigs: Record<string, ArtworkRig> = {
 };
 
 export const animalMouths: Record<string, MouthRig> = {
-  cat: { line: [.147, .403, .224, .409], curve: .014, depth: .075, opening: .037 },
   duck: { line: [.056, .198, .255, .216], curve: .018, depth: .065, opening: .06 },
   cow: { line: [.055, .443, .15, .443], curve: .012, depth: .05, opening: .028 },
   sheep: { line: [.207, .518, .303, .536], curve: .01, depth: .065, opening: .034 },
@@ -91,7 +99,30 @@ export function animalFootstep(phase: number, stride: number, lift: number) {
   return { x: stride * (.5 - smooth(swing)), y: -lift * Math.sin(Math.PI * swing) ** 2 };
 }
 
-export function animalPose(profile: AnimalProfile, time: number, energy: number, variant: number, actionAge: number) {
+// The two sides are half a cycle apart. On each side the hind paw leads the front.
+export const petLegs = [
+  { name: "right-hind", side: -1, phase: 0, hind: true },
+  { name: "right-front", side: -1, phase: .75, hind: false },
+  { name: "left-hind", side: 1, phase: .5, hind: true },
+  { name: "left-front", side: 1, phase: .25, hind: false },
+];
+
+// In stance the paw moves backward by exactly the distance the body advances.
+// Distances are measured in artwork widths so a smaller meadow takes fewer steps.
+export function petFootstep(distance: number, offset: number, cycleLength = .46) {
+  return animalFootstep(distance / cycleLength + offset, cycleLength * .6, Math.min(.082, cycleLength * .22));
+}
+
+// Ease only the first and last fifth of each crossing. The middle is an even walk.
+function walkProgress(age: number, leg: { start: number; end: number }) {
+  const t = clamp((age - leg.start) / (leg.end - leg.start));
+  if (t < .2) return t * t / .32;
+  if (t > .8) return 1 - (1 - t) ** 2 / .32;
+  return (t - .1) / .8;
+}
+
+export function animalPose(profile: AnimalProfile, time: number, energy: number, variant: number, actionAge: number,
+  start?: { x: number; depth: number }) {
   const activity = clamp(energy);
   // A click has one complete beginning and ending, even during longer audio.
   const age = Math.max(0, actionAge);
@@ -113,14 +144,10 @@ export function animalPose(profile: AnimalProfile, time: number, energy: number,
   const swimming = profile.gait === "swim" || (profile.slug === "duck" && variant === 1 && age >= 2.6);
   const walking = !flying && !swimming;
   const bounce = Math.sin(phase * Math.PI) ** 2 * moving;
-  const playfulCat = profile.slug === "cat" && variant !== 1;
-  const jumping = playfulCat || profile.slug === "dog";
-  const jump = jumping ? gesture(age, 4.9, .4, 0, .55) * activity : 0;
-  const stretch = profile.slug === "cat" && variant === 1 ? flourish : 0;
   const turn = (smooth((age - 2.38) / .35) - smooth((age - 4.25) / .35)) * activity;
 
-  return {
-    head: Math.sin(time * 1.8) * .012 - call * .055 + stretch * .07,
+  const pose = {
+    head: Math.sin(time * 1.8) * .012 - call * .055,
     headLift: call * .008,
     tail: Math.sin(time * 2.4) * (.022 + moving * .05 + flourish * .04),
     feet: walking ? footA.x * moving : 0,
@@ -134,15 +161,66 @@ export function animalPose(profile: AnimalProfile, time: number, energy: number,
       : profile.slug === "elephant" ? Math.sin(time * 6) * (.025 + flourish * .08) : 0,
     accent: profile.slug === "elephant" ? -.24 * call + Math.sin(time * 2.2) * .025
       : profile.slug === "cat" ? Math.sin(time * 5) * (.025 + call * .08) : 0,
-    travelX: profile.facing * profile.distance * (outward - returning) * activity
-      + (playfulCat ? (variant === 2 ? .1 : -.09) * jump : 0),
+    travelX: profile.facing * profile.distance * (outward - returning) * activity,
+    groundY: 0,
     travelY: flying ? -moving * .13 - bounce * .025
       : swimming ? Math.sin(phase * Math.PI) * moving * .022
-      : -bounce * (hopping ? .115 : .012) - jump * (variant === 2 ? .18 : .09) + stretch * .012,
+      : -bounce * (hopping ? .115 : .012),
     turn,
+    heading: 0,
+    gaze: 0,
     lean: profile.gait === "waddle" && !swimming ? Math.sin(phase * Math.PI * 2) * moving * .065
-      : (flying || swimming) ? Math.sin(phase * Math.PI) * moving * .065 : jump * -.05,
-    scaleX: 1 + stretch * .06 + (hopping ? bounce * .025 : 0),
-    scaleY: 1 - stretch * .045 - (hopping ? bounce * .02 : 0),
+      : (flying || swimming) ? Math.sin(phase * Math.PI) * moving * .065 : 0,
+    scaleX: 1 + (hopping ? bounce * .025 : 0),
+    scaleY: 1 - (hopping ? bounce * .02 : 0),
+    stretch: 0, crouch: 0, pawTap: 0,
   };
+
+  const isCat = profile.slug === "cat";
+  if (profile.slug === "dog" || isCat) {
+    const { outward, across, home } = isCat ? catWalk : dogWalk;
+    const left = walkProgress(age, outward);
+    const right = walkProgress(age, across);
+    const back = walkProgress(age, home);
+    pose.travelX = (start?.x ?? 0) * (1 - left) + (-profile.distance * (left - right) + .85 * (right - back)) * activity;
+    pose.groundY = (start?.depth ?? 0) * (1 - left) + (-.42 * (left - right) + .32 * (right - back)) * activity;
+
+    // The nose leads the shoulders through the turn while the body is still.
+    const pivot = (delay: number) => smooth((age - outward.end - delay) / .42)
+      - smooth((age - (isCat ? catPlayEnd : across.end) - delay) / .42);
+    const facing = smooth((age - .39) / .36) * (1 - smooth((age - home.end) / .44)) * activity;
+    const looking = smooth((age - .24) / .36) * (1 - smooth((age - home.end) / .32)) * activity;
+    pose.turn = pivot(.08) * activity;
+    const walkingHeading = 2 * pivot(.08) - 1;
+    pose.heading = PET_REST_HEADING * (1 - facing) + walkingHeading * facing;
+    pose.gaze = looking * (2 * pivot(0) - 1);
+
+    if (isCat) {
+      const tap = (departure: number) => gesture(age, departure - .29, .19, .02, .22);
+      pose.pawTap = variant === 0 ? (tap(across.start) + tap(home.start)) * activity : 0;
+      pose.stretch = variant === 1 ? gesture(age, across.end - .12, .34, .46, .42) * activity : 0;
+      const hunt = variant === 2 ? activity : 0;
+      const flight = clamp((age - (across.end - .79)) / .80);
+      const pounce = Math.sin(Math.PI * flight) ** 2 * (flight < 1 ? hunt : 0);
+      pose.crouch = (gesture(age, across.end - 1.22, .20, .15, .18)
+        + .45 * gesture(age, across.end - .04, .14, .04, .24)) * hunt;
+      pose.travelY = -CAT_POUNCE_HEIGHT * pounce;
+      pose.lean = -.13 * pose.stretch - .10 * pose.crouch + .09 * pounce;
+      pose.scaleX += .085 * pose.stretch;
+      pose.scaleY -= .06 * pose.stretch + .09 * pose.crouch;
+      pose.tail = Math.sin(time * 2.5) * (.05 + .04 * activity) + .05 * pose.stretch;
+      return pose;
+    }
+
+    const bound = gesture(age, home.start + .12, .31, 0, .35) + gesture(age, home.start + .85, .23, 0, .31);
+    const sniff = variant === 2 ? gesture(age, 1.99, .26, .16, .30) : 0;
+    const bow = variant === 1 ? gesture(age, .13, .24, .10, .28) : 0;
+    const dip = (sniff * (.78 + .22 * Math.cos(age * 13)) + bow) * activity;
+    const lift = bound * (variant === 0 ? .22 : variant === 1 ? .10 : 0) * activity;
+    pose.travelY = -lift;
+    pose.lean = -.16 * dip + lift * .30;
+    pose.scaleX += dip * .055;
+    pose.scaleY -= dip * .095;
+  }
+  return pose;
 }

@@ -10,9 +10,10 @@ type Props = {
   playKey: number;
   idlePlayback?: boolean;
   continuousPlayback?: boolean;
+  loopEndFrame?: number;
 };
 
-export default function NotoLottieAnimation({ animationSrc, fallbackSrc, isPlaying, playKey, idlePlayback = false, continuousPlayback = false }: Props) {
+export default function NotoLottieAnimation({ animationSrc, fallbackSrc, isPlaying, playKey, idlePlayback = false, continuousPlayback = false, loopEndFrame }: Props) {
   const containerRef = useRef<HTMLSpanElement | null>(null);
   const readyRef = useRef(false);
   const playbackRef = useRef({ isPlaying, playKey, idlePlayback, continuousPlayback });
@@ -45,7 +46,7 @@ export default function NotoLottieAnimation({ animationSrc, fallbackSrc, isPlayi
     const updatePlayback = (restart = false) => {
       clearTimeout(restTimer);
       if (!animation || !readyRef.current) return;
-      animation.loop = playbackRef.current.continuousPlayback;
+      animation.loop = playbackRef.current.continuousPlayback || (loopEndFrame !== undefined && playbackRef.current.isPlaying);
       if (reducedMotion.matches) {
         animation.goToAndStop(0, true);
       } else if (!canMove()) {
@@ -96,6 +97,7 @@ export default function NotoLottieAnimation({ animationSrc, fallbackSrc, isPlayi
 
       animation.addEventListener("DOMLoaded", () => {
         if (disposed) return;
+        if (loopEndFrame !== undefined) animation?.setSegment(0, loopEndFrame);
         readyRef.current = true;
         setIsReady(true);
         updatePlayback(true);
@@ -122,7 +124,7 @@ export default function NotoLottieAnimation({ animationSrc, fallbackSrc, isPlayi
       animation?.destroy();
       container.replaceChildren();
     };
-  }, [animationSrc]);
+  }, [animationSrc, loopEndFrame]);
 
   useEffect(() => {
     playbackRef.current = { isPlaying, playKey, idlePlayback, continuousPlayback };

@@ -10,7 +10,7 @@ An interactive recognition-card app designed for toddlers around 18 to 24 months
 
 ## Features
 
-- 76 learning cards across animals, vehicles, fruits, and dinosaurs
+- 77 learning cards across animals, vehicles, fruits, and dinosaurs
 - Three-stage audio lessons: name, sound or characteristic, and a short fact
 - Google Animated Noto Emoji, original dinosaur illustrations, and custom 2D scenes
 - Tap-to-play lessons, swipe navigation, and previous/next controls
@@ -30,7 +30,7 @@ An interactive recognition-card app designed for toddlers around 18 to 24 months
 - Next.js 16, React 19, and TypeScript
 - vinext, Vite, and a Cloudflare Workers-compatible build
 - Tailwind CSS 4 plus custom CSS animation
-- Species-specific animal movement, turns, and expressions, with articulated original artwork for the cat, duck, cow, sheep, and elephant
+- The puppy and kitten walk across the card on alternating paws and turn at each end. The kitten bats yarn, stretches, and pounces at a butterfly. The duck, cow, sheep, and elephant use articulated original artwork
 - GSAP and `@gsap/react` for the dog and cat's ball, yarn, and butterfly props
 - Lottie Web
 - OpenAI Sites hosting configuration

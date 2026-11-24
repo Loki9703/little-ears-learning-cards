@@ -2,15 +2,20 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import AnimatedLearningScene from "./AnimatedLearningScene";
+import RocketLaunch, { ROCKET_ACTION_MS, ROCKET_COUNTDOWN_MS } from "./RocketLaunch";
 import { DINOSAUR_ACTION_SECONDS } from "./dinosaurMotion";
-import { ANIMAL_ACTION_SECONDS } from "./animalMotion";
+import { ANIMAL_ACTION_SECONDS, CAT_ACTION_SECONDS, DOG_ACTION_SECONDS } from "./animalMotion";
 import { EXCAVATOR_ACTION_SECONDS } from "./excavatorMotion";
+import { FORKLIFT_ACTION_SECONDS } from "./forkliftMotion";
 import { AIRPLANE_FLIGHT_SECONDS } from "./airplaneFlight";
 import { TRAIN_JOURNEY_SECONDS } from "./trainJourney";
+import { CIRCUIT_LAP_SECONDS, circuitVehicles } from "./VehicleCircuit";
+import { VEHICLE_JOURNEY_SECONDS, vehicleJourneys } from "./VehicleJourney";
+import { FIRE_RESCUE_SECONDS } from "./FireRescueCircuit";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
 type PlayStage = "name" | "sound" | "lesson";
-type MotionKey = "play" | "run" | "jump" | "waddle" | "nod" | "bounce" | "fly" | "flap" | "sniff" | "gallop" | "leap" | "spray" | "roar" | "drive" | "siren" | "chug" | "dig" | "soar" | "zip" | "pedal" | "sail" | "hover" | "roll" | "peel" | "split" | "jiggle" | "sway" | "pop" | "stomp" | "charge" | "graze" | "tail-swing" | "prowl" | "club" | "crest-call" | "sail-stride" | "glide";
+type MotionKey = "play" | "run" | "jump" | "waddle" | "nod" | "bounce" | "fly" | "flap" | "sniff" | "gallop" | "leap" | "spray" | "roar" | "drive" | "siren" | "chug" | "dig" | "soar" | "launch" | "zip" | "pedal" | "sail" | "hover" | "roll" | "peel" | "split" | "jiggle" | "sway" | "pop" | "stomp" | "charge" | "graze" | "tail-swing" | "prowl" | "club" | "crest-call" | "sail-stride" | "glide";
 const LESSON_PREFERENCE_KEY = "little-ears-lesson-audio";
 
 type CardItem = {
@@ -24,6 +29,7 @@ type CardItem = {
   effectDuration?: number;
   effectRepeats?: number;
   effectVolume?: number;
+  effectHint?: string;
   lesson?: string;
   storyAudio?: string;
   storyDuration?: number;
@@ -63,10 +69,11 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
     icon: "🛞",
     items: [
       { name: "小汽车", pinyin: "xiǎo qì chē", emoji: "🚗", sound: "嘀嘀！", prompt: "小汽车开走啦", audio: "/audio/car.mp3", effect: "/audio/effects/car.mp3", effectDuration: 1500, effectRepeats: 2, lesson: "/audio/lessons/car.mp3", color: "#FFE0D7", accent: "#E85D45" },
-      { name: "公交车", pinyin: "gōng jiāo chē", emoji: "🚌", sound: "嘟嘟！", prompt: "大家一起坐公交", audio: "/audio/bus.mp3", effect: "/audio/effects/bus.mp3", effectDuration: 2000, effectRepeats: 1, lesson: "/audio/lessons/bus.mp3", color: "#FFF0BA", accent: "#D69024" },
+      { name: "公交车", pinyin: "gōng jiāo chē", emoji: "🚌", sound: "嘟嘟！", prompt: "大家一起坐公交", audio: "/audio/bus.mp3", effect: "/audio/effects/bus.mp3", effectDuration: 2000, effectRepeats: 1, lesson: "/audio/lessons/bus.mp3", color: "#FFF0BA", accent: "#31845B" },
       { name: "消防车", pinyin: "xiāo fáng chē", emoji: "🚒", sound: "呜哇呜哇！", prompt: "消防车去帮忙", audio: "/audio/firetruck.mp3", effect: "/audio/effects/firetruck.mp3", effectDuration: 4800, effectRepeats: 1, lesson: "/audio/lessons/firetruck.mp3", color: "#FFDCDD", accent: "#DC4E50" },
       { name: "火车", pinyin: "huǒ chē", emoji: "🚂", sound: "呜——呜——！", prompt: "小火车出发啦", audio: "/audio/train.mp3", effect: "/audio/effects/train.mp3", effectDuration: 2200, effectRepeats: 2, lesson: "/audio/lessons/train.mp3", color: "#DDF5FF", accent: "#328EAB" },
       { name: "挖掘机", pinyin: "wā jué jī", emoji: "🚜", sound: "轰隆隆！", prompt: "挖掘机挖呀挖", audio: "/audio/excavator.mp3", effect: "/audio/effects/excavator.mp3", effectDuration: 5200, effectRepeats: 1, lesson: "/audio/lessons/excavator.mp3", color: "#F5E2BB", accent: "#B47724" },
+      { name: "叉车", pinyin: "chā chē", emoji: "📦", sound: "嘀，嘀！", prompt: "货叉抬一抬，箱子搬过来", audio: "/audio/forklift.mp3", effect: "/audio/effects/forklift.wav", effectHint: "正在听倒车提示音", effectRepeats: 1, effectVolume: .55, lesson: "/audio/lessons/forklift.mp3", color: "#E4F2E8", accent: "#337F72" },
       { name: "飞机", pinyin: "fēi jī", emoji: "✈️", sound: "嗡嗡！", prompt: "飞机飞上云朵", audio: "/audio/airplane.mp3", effect: "/audio/effects/airplane.mp3", effectDuration: 5500, effectRepeats: 1, lesson: "/audio/lessons/airplane.mp3", color: "#DDEBFF", accent: "#557AC5" },
       { name: "救护车", pinyin: "jiù hù chē", emoji: "🚑", sound: "呜哇呜哇！", prompt: "救护车去医院", audio: "/audio/ambulance.mp3", effect: "/audio/effects/ambulance.mp3", effectDuration: 4800, effectRepeats: 1, effectVolume: 0.46, lesson: "/audio/lessons/ambulance.mp3", color: "#E1F4ED", accent: "#3E9B78" },
       { name: "警车", pinyin: "jǐng chē", emoji: "🚓", sound: "呜哩呜哩！", prompt: "警车赶去帮忙", audio: "/audio/policecar.mp3", effect: "/audio/effects/policecar.mp3", effectDuration: 4500, effectRepeats: 1, effectVolume: 0.46, lesson: "/audio/lessons/policecar.mp3", color: "#DCE9F7", accent: "#3D72A8" },
@@ -74,9 +81,9 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
       { name: "自行车", pinyin: "zì xíng chē", emoji: "🚲", sound: "叮铃铃！", prompt: "小脚踩一踩", audio: "/audio/bicycle.mp3", effect: "/audio/effects/bicycle.mp3", effectDuration: 1700, effectRepeats: 2, lesson: "/audio/lessons/bicycle.mp3", color: "#DDF3E6", accent: "#4A9A69" },
       { name: "轮船", pinyin: "lún chuán", emoji: "🚢", sound: "呜——！", prompt: "轮船水上走", audio: "/audio/ship.mp3", effect: "/audio/effects/ship.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/ship.mp3", color: "#DDF1FA", accent: "#3E8EAD" },
       { name: "直升机", pinyin: "zhí shēng jī", emoji: "🚁", sound: "哒哒哒！", prompt: "旋翼转呀转", audio: "/audio/helicopter.mp3", effect: "/audio/effects/helicopter.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/helicopter.mp3", color: "#F0E6D6", accent: "#9A7145" },
-      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3", effect: "/audio/effects/taxi.mp3", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3", color: "#FFF0B6", accent: "#BD8518" },
-      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3", effect: "/audio/effects/truck.mp3", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3", color: "#DDECF4", accent: "#477D98" },
-      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3", effect: "/audio/effects/rocket.mp3", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3", color: "#E5E6FA", accent: "#676DB1" },
+      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3", effect: "/audio/effects/taxi.mp3", effectHint: "正在听喇叭声", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3", color: "#FFF0B6", accent: "#BD8518" },
+      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3", effect: "/audio/effects/truck.mp3", effectHint: "正在听引擎声", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3", color: "#DDECF4", accent: "#477D98" },
+      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3", effect: "/audio/effects/rocket.mp3", effectHint: "正在听发射声", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3", color: "#E5E6FA", accent: "#676DB1" },
       { name: "滑板", pinyin: "huá bǎn", emoji: "🛹", sound: "咕噜咕噜！", prompt: "站稳才能向前滑", audio: "/audio/skateboard.mp3", effect: "/audio/effects/skateboard.mp3", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/skateboard.mp3", color: "#F2DFD3", accent: "#A96845" },
       { name: "蒸汽火车", pinyin: "zhēng qì huǒ chē", emoji: "🚂", sound: "呜——！", prompt: "烟囱冒出白白的气", audio: "/audio/locomotive.mp3", effect: "/audio/effects/locomotive.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/locomotive.mp3", color: "#E3E4EA", accent: "#626A78" },
       { name: "拖拉机", pinyin: "tuō lā jī", emoji: "🚜", sound: "突突突！", prompt: "田野里的好帮手", audio: "/audio/tractor.mp3", effect: "/audio/effects/tractor.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/tractor.mp3", color: "#E2EEC8", accent: "#6F8E36" },
@@ -160,6 +167,7 @@ const motionByName: Record<string, MotionKey> = {
   消防车: "spray",
   火车: "chug",
   挖掘机: "dig",
+  叉车: "drive",
   飞机: "soar",
   救护车: "siren",
   警车: "siren",
@@ -169,7 +177,7 @@ const motionByName: Record<string, MotionKey> = {
   直升机: "hover",
   出租车: "drive",
   货车: "drive",
-  火箭: "soar",
+  火箭: "launch",
   滑板: "zip",
   蒸汽火车: "chug",
   拖拉机: "drive",
@@ -220,6 +228,7 @@ export default function Home() {
   const [lessonOn, setLessonOn] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [rocketIgnitionAt, setRocketIgnitionAt] = useState<number | null>(null);
   const [motionCycle, setMotionCycle] = useState(0);
   const [playStage, setPlayStage] = useState<PlayStage | null>(null);
   const [showHint, setShowHint] = useState(true);
@@ -235,6 +244,7 @@ export default function Home() {
   const items = categories[category].items;
   const item = items[index];
   const usesFeatureTeaching = category === "fruits" || category === "dinosaurs";
+  const soundStageHint = usesFeatureTeaching ? "正在认识外形特征" : (item.effectHint ?? "正在听真实声音");
   const isNameOnlyMode = category === "dinosaurs" && !lessonOn;
   const motion = motionByName[item.name] ?? "bounce";
 
@@ -274,6 +284,7 @@ export default function Home() {
   const stopMotion = () => {
     if (motionTimer.current) clearTimeout(motionTimer.current);
     setIsAnimating(false);
+    setRocketIgnitionAt(null);
   };
 
   const toggleLesson = () => {
@@ -296,9 +307,16 @@ export default function Home() {
     setShowHint(false);
     window.navigator.vibrate?.(28);
     const motionDuration = category === "dinosaurs" ? DINOSAUR_ACTION_SECONDS * 1000
+      : item.name === "小狗" ? DOG_ACTION_SECONDS * 1000
+      : item.name === "小猫" ? CAT_ACTION_SECONDS * 1000
       : category === "animals" ? ANIMAL_ACTION_SECONDS * 1000
       : item.name === "挖掘机" ? EXCAVATOR_ACTION_SECONDS * 1000
+      : item.name === "叉车" ? FORKLIFT_ACTION_SECONDS * 1000
+      : circuitVehicles[item.name] ? CIRCUIT_LAP_SECONDS * 1000
+      : vehicleJourneys[item.name] ? VEHICLE_JOURNEY_SECONDS * 1000
+      : item.name === "消防车" ? FIRE_RESCUE_SECONDS * 1000
       : item.name === "飞机" ? AIRPLANE_FLIGHT_SECONDS * 1000
+      : motion === "launch" ? ROCKET_ACTION_MS
       : item.name === "火车" || item.name === "蒸汽火车" ? TRAIN_JOURNEY_SECONDS * 1000 : 3600;
     const teachingDuration = lessonOn ? Math.max(item.storyDuration ?? 3600, motionDuration) : motionDuration;
     motionTimer.current = setTimeout(() => setIsAnimating(false), teachingDuration + 250);
@@ -345,7 +363,25 @@ export default function Home() {
     })
   );
 
-  const playAudio = async () => {
+  const playSoundAndLesson = async (session: number) => {
+    if (session !== playbackSession.current) return;
+    setIsSpeaking(true);
+    setPlayStage("sound");
+    for (let repeat = 0; repeat < (item.effectRepeats ?? 0); repeat += 1) {
+      await playClip(item.effect ?? "", item.effectVolume ?? 0.55, session, item.effectDuration);
+      if (session !== playbackSession.current) return;
+    }
+
+    if (lessonOn) {
+      setPlayStage("lesson");
+      await playClip(item.lesson ?? "", 0.88, session);
+      if (session !== playbackSession.current) return;
+    }
+    setIsSpeaking(false);
+    setPlayStage(null);
+  };
+
+  const playAudio = async (ignitionAt: number | null) => {
     if (!speakerOn || typeof window === "undefined") return;
     cancelPlayback();
     const session = playbackSession.current;
@@ -378,23 +414,17 @@ export default function Home() {
     }
 
     setPlayStage("name");
-    await playClip(item.audio ?? "", 0.9, session);
+    await playClip(item.audio ?? "", 0.9, session, ignitionAt === null ? undefined : Math.max(1, ignitionAt - performance.now()));
     if (session !== playbackSession.current) return;
 
-    setPlayStage("sound");
-    for (let repeat = 0; repeat < (item.effectRepeats ?? 0); repeat += 1) {
-      await playClip(item.effect ?? "", item.effectVolume ?? 0.55, session, item.effectDuration);
-      if (session !== playbackSession.current) return;
+    const remaining = ignitionAt === null ? 0 : ignitionAt - performance.now();
+    if (remaining > 0) {
+      setIsSpeaking(false);
+      setPlayStage(null);
+      stageTimers.current.push(setTimeout(() => { void playSoundAndLesson(session); }, remaining));
+    } else {
+      await playSoundAndLesson(session);
     }
-
-    if (lessonOn) {
-      setPlayStage("lesson");
-      await playClip(item.lesson ?? "", 0.88, session);
-      if (session !== playbackSession.current) return;
-    }
-
-    setIsSpeaking(false);
-    setPlayStage(null);
   };
 
   const selectCategory = (nextCategory: CategoryKey) => {
@@ -426,8 +456,10 @@ export default function Home() {
       didSwipe.current = false;
       return;
     }
+    const ignitionAt = motion === "launch" ? performance.now() + ROCKET_COUNTDOWN_MS : null;
+    setRocketIgnitionAt(ignitionAt);
     triggerMotion();
-    void playAudio();
+    void playAudio(ignitionAt);
   };
 
   const cardStyle = {
@@ -501,13 +533,13 @@ export default function Home() {
           onPointerUp={handlePointerUp}
           onPointerCancel={() => { pointerStart.current = null; }}
           onClick={handleCardClick}
-          aria-label={`${item.name}，点一下看动画并听${lessonOn ? "完整教学" : isNameOnlyMode ? "名称" : usesFeatureTeaching ? "名称和特征" : "名称和声音"}，左右滑动换卡片`}
+          aria-label={motion === "launch" ? "火箭，点一下开始五秒倒计时并发射，左右滑动换卡片" : `${item.name}，点一下看动画并听${lessonOn ? "完整教学" : isNameOnlyMode ? "名称" : usesFeatureTeaching ? "名称和特征" : "名称和声音"}，左右滑动换卡片`}
         >
           <span className="card-number">{String(index + 1).padStart(2, "0")}</span>
           <span className="scene-cloud cloud-one" aria-hidden="true" />
           <span className="scene-cloud cloud-two" aria-hidden="true" />
           <span className="scene-ground" aria-hidden="true" />
-          <AnimatedLearningScene
+          {motion === "launch" ? <RocketLaunch key={motionCycle} ignitionAt={rocketIgnitionAt} /> : <AnimatedLearningScene
             category={category}
             name={item.name}
             fallbackEmoji={item.emoji}
@@ -516,7 +548,7 @@ export default function Home() {
             motionCycle={motionCycle}
             motionVariant={motionCycle % 3}
             playStage={playStage}
-          />
+          />}
           <span className={isSpeaking ? "sound-bubble visible" : "sound-bubble"} aria-hidden="true">
             {playStage === "name" ? "听名字" : playStage === "lesson" ? "小知识" : item.sound}
           </span>
@@ -527,7 +559,7 @@ export default function Home() {
           <span className="tiny-prompt">{item.prompt}</span>
           <span className={showHint ? "tap-hint" : "tap-hint subtle"}>
             <span className={isSpeaking ? "stage-icon" : "tap-icon"} aria-hidden="true">{isSpeaking ? "♪" : "☝️"}</span>
-            {playStage === "name" ? "正在认识名称" : playStage === "sound" ? (usesFeatureTeaching ? "正在认识外形特征" : "正在听真实声音") : playStage === "lesson" ? "正在学小知识" : isAnimating ? "看，小动画动起来啦！" : lessonOn ? (item.storyAudio ? "点一点，听有声小故事" : "点一点，看动画、听讲解") : isNameOnlyMode ? "点一点，听名字" : usesFeatureTeaching ? "点一点，听名字和特征" : "点一点，听名字和声音"}
+            {playStage === "name" ? "正在认识名称" : playStage === "sound" ? soundStageHint : playStage === "lesson" ? "正在学小知识" : motion === "launch" ? (rocketIgnitionAt === null ? "点一点，发射火箭" : "点一点，重新发射") : isAnimating ? "看，小动画动起来啦！" : lessonOn ? (item.storyAudio ? "点一点，听有声小故事" : "点一点，看动画、听讲解") : isNameOnlyMode ? "点一点，听名字" : usesFeatureTeaching ? "点一点，听名字和特征" : "点一点，听名字和声音"}
           </span>
           <span className="lesson-steps" aria-hidden="true">
             <span className={playStage === "name" ? "active" : ""}>① 名称</span>

@@ -190,7 +190,8 @@ test("keeps animal props scoped and replayable without competing with the body c
   assert.match(timeline, /gsap\.matchMedia\(\)/);
   assert.match(timeline, /prefers-reduced-motion: no-preference/);
   assert.match(timeline, /revertOnUpdate: true/);
-  assert.equal((cat.match(/className="cat-leg /g) ?? []).length, 3);
+  assert.match(cat, /<PetLegs species="cat"/);
+  assert.match(cat, /bindPetLegs\(svg\)/);
   assert.match(tyrannosaurus, /DinosaurIllustration slug="tyrannosaurus"/);
   assert.match(lottie, /goToAndPlay\(0, true\)/);
   assert.doesNotMatch(lottie, /\[animationSrc, isPlaying, playKey\]/);

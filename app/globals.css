@@ -428,7 +428,6 @@ button {
 .dog-meadow,
 .train-world,
 .cat-playground,
-.rescue-scene,
 .fruit-table,
 .dinosaur-world {
   position: absolute;
@@ -438,15 +437,112 @@ button {
   border-radius: 28px;
 }
 
+.flat-scene.wide-scene {
+  container-type: size;
+  flex: 1 0 148px;
+  width: 100%;
+  min-height: 148px;
+  margin-bottom: clamp(6px, 1.2vh, 12px);
+}
+
+:is(.scene-dog, .scene-cat) {
+  --pet-size: min(46cqw, 76cqh, 196px);
+  --pet-range: max(0px, 50cqw - var(--pet-size) * .68);
+  --pet-floor: calc(50cqh + var(--pet-size) * .44);
+  --pet-depth: max(0px, min(50cqh - var(--pet-size) * .5 - 4px, var(--pet-range) * .28));
+}
+
+.scene-dog .art-dog, .scene-cat .art-cat {
+  width: var(--pet-size);
+  height: var(--pet-size);
+  animation: none !important;
+}
+
+:is(.scene-dog, .scene-cat) .flat-halo {
+  width: calc(var(--pet-size) * 1.28);
+}
+
+:is(.scene-dog, .scene-cat) .flat-shadow {
+  top: calc(var(--pet-floor) - 4px);
+  bottom: auto;
+  left: calc(50% - var(--pet-size) * .33);
+  width: calc(var(--pet-size) * .66);
+  height: calc(var(--pet-size) * .06);
+}
+
+.wide-scene .model-2d-badge {
+  top: 0;
+  right: 0;
+  bottom: auto;
+}
+
+.wide-scene.is-active .model-2d-badge { opacity: 0; }
+
+:is(.scene-forklift, .scene-excavator) .flat-animation-set,
+.scene-forklift .art-forklift,
+.scene-excavator .art-excavator {
+  position: absolute;
+  inset: 0;
+}
+.scene-forklift .art-forklift,
+.scene-excavator .art-excavator {
+  width: 100%;
+  height: 100%;
+  filter: none;
+  animation: none !important;
+}
+
+.forklift-yard { display: block; width: 100%; height: 100%; }
+.forklift-dock {
+  /* Rear wheels touch the apron at the back of the route on every aspect ratio. */
+  --horizon: var(--forklift-horizon, 30%);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.forklift-dock::before {
+  content: "";
+  position: absolute;
+  inset: var(--horizon) 0 0;
+  border-radius: 40% 48% 31% 29% / 5% 7% 8% 9%;
+  background: linear-gradient(170deg, #abcac336, #a4c0b65c);
+}
+.forklift-dock::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: 12%;
+  height: 3px;
+  border-radius: 100%;
+  background: repeating-linear-gradient(90deg, #ffffffa6 0 18px, transparent 18px 33px);
+  transform: rotate(2deg);
+}
+.forklift-dock i {
+  position: absolute;
+  left: 8%;
+  bottom: calc(99% - var(--horizon));
+  width: min(16%, 74px);
+  height: min(18%, 52px);
+  border: 4px solid #a9c7ba;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: repeating-linear-gradient(#c5d9cc 0 6px, #adc9bb 6px 8px);
+  opacity: .52;
+}
+.forklift-dock i + i { left: 26%; transform: scale(.77); transform-origin: bottom left; }
+
 .dog-meadow::before {
   content: "";
   position: absolute;
-  width: 78%;
-  height: 31px;
-  left: 11%;
-  bottom: 12px;
+  width: 98%;
+  height: 30%;
+  left: 1%;
+  top: var(--pet-floor);
+  transform: translateY(-52%) rotate(2deg);
   border-radius: 50%;
-  background: rgba(112, 174, 89, .2);
+  background: linear-gradient(174deg, rgba(139, 180, 102, .13), rgba(112, 174, 89, .25));
 }
 
 .grass {
@@ -478,16 +574,17 @@ button {
   transform: rotate(25deg);
 }
 
-.grass-one { left: 10%; }
-.grass-two { right: 9%; transform: rotate(8deg) scale(.8); }
-.grass-three { right: 25%; bottom: 21px; transform: scale(.55); opacity: .66; }
+.grass-one { left: 7%; bottom: calc(100% - var(--pet-floor)); }
+.grass-two { right: 6%; bottom: calc(105% - var(--pet-floor)); transform: rotate(8deg) scale(.8); }
+.grass-three { right: 24%; bottom: calc(93% - var(--pet-floor)); transform: scale(.55); opacity: .66; }
 
 .dog-ball {
   position: absolute;
   width: 23px;
   height: 23px;
-  right: 13%;
-  bottom: 26px;
+  --ball-position: .92;
+  left: calc(50% + var(--ball-position) * (50cqw - var(--pet-size) * .20 - 16px) - 12px);
+  top: calc(var(--pet-floor) + var(--ball-position) * var(--pet-depth) * .36 - 21px);
   border: 3px solid rgba(255,255,255,.78);
   border-radius: 50%;
   background: linear-gradient(135deg, #f7a44d 0 48%, #fff4c7 49% 58%, #ed754d 59%);
@@ -626,20 +723,23 @@ button {
 .cat-playground::before {
   content: "";
   position: absolute;
-  width: 76%;
-  height: 27px;
-  left: 12%;
-  bottom: 12px;
+  width: 96%;
+  height: 28%;
+  left: 2%;
+  top: var(--pet-floor);
+  transform: translateY(-53%) rotate(2deg);
   border-radius: 50%;
   background: rgba(143, 111, 183, .14);
 }
 
 .cat-cushion {
   position: absolute;
-  width: 91px;
-  height: 26px;
-  right: 4%;
-  bottom: 23px;
+  width: clamp(46px, 18cqw, 91px);
+  height: clamp(15px, 5.5cqw, 26px);
+  left: calc(50% + .85 * var(--pet-range) + .21 * var(--pet-size));
+  top: calc(var(--pet-floor) + .32 * var(--pet-depth) - 5px);
+  translate: -50% -50%;
+  transform-origin: center bottom;
   border: 3px solid rgba(255,255,255,.68);
   border-radius: 50% 50% 44% 44%;
   background: linear-gradient(180deg, #d7bcea, #ab85cc);
@@ -648,11 +748,20 @@ button {
 }
 
 .yarn-ball {
+  --yarn-position: -.94;
+  --yarn-reach: .26;
   position: absolute;
-  width: 29px;
-  height: 29px;
-  left: 11%;
-  bottom: 29px;
+  width: clamp(17px, 5cqw, 27px);
+  aspect-ratio: 1;
+  left: calc(50% + var(--yarn-position) * var(--pet-range) + var(--yarn-reach) * var(--pet-size));
+  top: calc(var(--pet-floor) + var(--yarn-position) * .42 * var(--pet-depth) - 2px);
+  translate: -50% -100%;
+}
+
+.yarn-spool {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   border-radius: 50%;
   background: repeating-linear-gradient(25deg, #e78492 0 3px, #f4a9b2 4px 7px);
   box-shadow: 0 5px 7px rgba(92,55,63,.13);
@@ -661,9 +770,9 @@ button {
 .yarn-ball::after {
   content: "";
   position: absolute;
-  width: 46px;
-  height: 22px;
-  left: 20px;
+  width: 155%;
+  height: 68%;
+  left: 68%;
   top: 17px;
   border-bottom: 3px solid #df7e8c;
   border-radius: 50%;
@@ -672,23 +781,24 @@ button {
 
 .yarn-ball b {
   position: absolute;
-  width: 19px;
-  height: 3px;
-  left: 5px;
-  top: 9px;
+  width: 65%;
+  height: 10%;
+  left: 17%;
+  top: 30%;
   border-radius: 99px;
   background: rgba(255,255,255,.48);
   transform: rotate(28deg);
 }
 
-.yarn-ball b:last-child { top: 17px; transform: rotate(-24deg); }
+.yarn-ball b:last-child { top: 60%; transform: rotate(-24deg); }
 
 .cat-butterfly {
+  --pounce-height: min(var(--pet-size) * .23, 50cqh - var(--pet-size) * .5 - 4px);
   position: absolute;
   width: 9px;
   height: 16px;
-  right: 17%;
-  top: 28px;
+  left: calc(50% + .72 * var(--pet-range) + .33 * var(--pet-size));
+  top: calc(var(--pet-floor) + .25 * var(--pet-depth) - var(--pounce-height) - .23 * var(--pet-size));
   border-radius: 99px;
   background: #74509e;
   opacity: 0;
@@ -715,95 +825,83 @@ button {
   transform-origin: left center;
 }
 
-.rescue-scene {
-  overflow: visible;
-  z-index: auto;
+@property --rescue-fire {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
 }
 
-.rescue-road {
+@property --rescue-stream {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.scene-firetruck .car-circuit {
+  --car-lap: 42deg;
+  --house-x: calc(50cqw + var(--radius-x) * .52);
+  --house-size: min(27cqw, 35cqh, calc(var(--radius-x) * .65), 108px);
+  --roof-y: calc(var(--road-y) + var(--radius-y) * .22 - var(--house-size) * .88);
+  --impact-y: calc(var(--roof-y) - var(--house-size) * .10);
+  /* Project the nozzle tip in the parked side view of the atlas. */
+  --nozzle-x: calc(50cqw + var(--car-size) * .328125);
+  --nozzle-y: calc(var(--road-y) + var(--radius-y) - var(--car-size) * .3228);
+}
+
+.rescue-house {
   position: absolute;
-  z-index: 1;
-  width: 112%;
-  height: 34px;
-  left: -6%;
-  bottom: 8px;
-  border-radius: 50%;
-  background: #a8a6a1;
-  box-shadow: inset 0 7px 0 rgba(255,255,255,.22), 0 7px 0 rgba(73,66,58,.08);
+  z-index: 2;
+  left: calc(var(--house-x) - var(--house-size) / 2);
+  top: var(--roof-y);
+  width: var(--house-size);
 }
-
-.rescue-road::after {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 4px;
-  left: 0;
-  top: 15px;
-  background: repeating-linear-gradient(90deg, transparent 0 18px, rgba(255,244,171,.9) 19px 38px, transparent 39px 58px);
-}
-
-.rescue-building {
-  position: absolute;
-  z-index: 0;
-  width: 72px;
-  height: 84px;
-  right: 1%;
-  bottom: 33px;
-  border-radius: 9px 9px 2px 2px;
-  background: repeating-linear-gradient(0deg, #bc8265 0 14px, #d59876 15px 18px);
-  box-shadow: inset 8px 0 0 rgba(119,70,52,.1);
-}
-
-.rescue-building b {
-  position: absolute;
-  width: 20px;
-  height: 25px;
-  left: 12px;
-  top: 15px;
-  border: 3px solid #f5d4a5;
-  background: #5f7581;
-  box-shadow: 30px 0 0 #5f7581, 30px 0 0 3px #f5d4a5;
-}
-
-.rescue-building b:last-child { top: 51px; }
 
 .rescue-flames {
   position: absolute;
-  z-index: 1;
-  width: 78px;
-  height: 82px;
-  right: calc(1% - 3px);
-  bottom: 110px;
-  transform-origin: 50% 96%;
-  filter: drop-shadow(0 0 7px rgba(255, 119, 28, .32));
-  pointer-events: none;
+  z-index: 2;
+  left: calc(var(--house-x) - var(--house-size) * .28);
+  top: calc(var(--roof-y) - var(--house-size) * .47);
+  width: calc(var(--house-size) * .56);
+  height: calc(var(--house-size) * .56);
+  opacity: var(--rescue-fire);
+  transform: scale(var(--rescue-fire));
+  transform-origin: 50% 95%;
 }
 
-.scene-firetruck.rescue-spraying .rescue-flames { animation: flame-out 2.2s ease-in both; }
-.scene-firetruck.rescue-out .rescue-flames { opacity: 0; }
+.rescue-flames[data-out="true"] { opacity: 0; }
+
+.rescue-jet {
+  position: absolute;
+  z-index: 4;
+  left: var(--nozzle-x);
+  top: var(--impact-y);
+  width: calc(var(--house-x) - var(--nozzle-x));
+  height: calc(var(--nozzle-y) - var(--impact-y));
+  overflow: visible;
+  opacity: var(--rescue-stream);
+}
 
 .rescue-splash {
   position: absolute;
   z-index: 4;
-  width: 78px;
-  height: 82px;
-  right: calc(1% - 3px);
-  bottom: 108px;
+  left: var(--house-x);
+  top: var(--impact-y);
+  width: min(30px, calc(var(--house-size) * .36));
+  transform: translate(-50%, -72%);
+  opacity: var(--rescue-stream);
 }
 
-.rescue-splash i {
-  position: absolute;
-  width: 11px;
-  height: 16px;
-  left: 20px;
-  top: 22px;
-  border-radius: 60% 40% 65% 35%;
-  background: #66c9ee;
-  opacity: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .scene-firetruck.is-active .rescue-water-glints { animation: rescue-water-flow .48s linear infinite; }
 }
 
-.rescue-splash i:first-child { left: 3px; top: 34px; transform: rotate(-22deg); }
-.rescue-splash i:last-child { left: 39px; top: 29px; transform: rotate(25deg); }
+@media (prefers-reduced-motion: reduce) {
+  .scene-firetruck .circuit-car { --car-lap: 0deg; }
+}
+
+@keyframes rescue-water-flow {
+  to { stroke-dashoffset: -13; }
+}
 
 .fruit-table::before {
   content: "";
@@ -1057,6 +1155,239 @@ button {
   opacity: .72;
 }
 
+@property --travel-position {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.vehicle-journey {
+  --vehicle-size: min(43cqw, 52cqh, 180px);
+  --edge: calc(var(--vehicle-size) * .5 + 3px);
+  --road-run: calc(100cqw - 2 * var(--edge));
+  --road-rise: min(27cqh, var(--road-run) * .2);
+  --travel-facing: 1;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+}
+
+.journey-vehicle {
+  --t: var(--travel-position);
+  /* This cubic has horizontal tangents at both ends, matching the SVG road. */
+  --curve: calc(var(--t) * var(--t) * (3 - 2 * var(--t)));
+  position: absolute;
+  z-index: 1;
+  width: var(--vehicle-size);
+  height: var(--vehicle-size);
+  left: calc(var(--edge) + (100% - 2 * var(--edge)) * var(--t));
+  top: calc(83% - 27% * var(--curve));
+  transform: translate(-50%, -96%) scaleX(var(--travel-facing));
+}
+
+.journey-road .journey-vehicle {
+  top: calc(83% - var(--road-rise) * var(--curve));
+  /* Align the wheel contact line with the tangent of the road in screen pixels. */
+  --incline: atan2(calc(-6 * var(--t) * (1 - var(--t)) * var(--road-rise)), var(--road-run));
+  transform-origin: 50% 96%;
+  transform: translate(-50%, -96%) rotate(var(--incline)) scaleX(var(--travel-facing));
+}
+.journey-road-track {
+  position: absolute;
+  left: var(--edge);
+  top: calc(83% - var(--road-rise));
+  width: var(--road-run);
+  height: var(--road-rise);
+  overflow: visible;
+}
+.journey-road-track path { fill: none; vector-effect: non-scaling-stroke; }
+.journey-asphalt { stroke: #aaa8a1; stroke-width: clamp(18px, 11cqh, 43px); }
+.journey-lane { stroke: #fff3c7; stroke-width: clamp(2px, 1cqh, 4px); stroke-dasharray: 12 14; }
+.flat-scene:has(.journey-road) .context-ground,
+.flat-scene:has(.journey-road) .context-particles { display: none; }
+.flat-scene:has(.journey-road) .context-prop-one { bottom: 24%; }
+.flat-scene:has(.journey-road) .context-prop-two { bottom: 50%; }
+
+.journey-sea {
+  position: absolute;
+  inset: 46% 0 0;
+  border-radius: 48% 45% 12% 15% / 7% 5% 11% 14%;
+  background: linear-gradient(165deg, #9fdce5, #7fc5d7 62%, #aadce2);
+}
+.journey-sea::before, .journey-sea::after, .journey-wake {
+  content: "";
+  position: absolute;
+  width: 16%;
+  height: 5%;
+  border-bottom: 3px solid #f5ffffab;
+  border-radius: 50%;
+}
+.journey-sea::before { top: 38%; left: 15%; }
+.journey-sea::after { top: 68%; right: 16%; width: 10%; }
+.journey-wake { bottom: 3%; right: -6%; width: 48%; opacity: 0; }
+.is-active .journey-wake { opacity: .9; }
+
+.journey-sky .journey-vehicle {
+  --arch: calc(4 * var(--t) * (1 - var(--t)));
+  top: calc(var(--vehicle-size) + 3px + (100% - var(--vehicle-size) - 9px) * (.8 - .72 * var(--arch)));
+}
+.journey-rotor {
+  position: absolute;
+  left: 2%;
+  top: 33%;
+  width: 80%;
+  height: 12%;
+  border-radius: 50%;
+  transform: rotate(-2deg);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-active .journey-rotor::before {
+    content: "";
+    position: absolute;
+    inset: 20% 0;
+    border-radius: 50%;
+    background: #6569657a;
+    animation: journey-rotor .17s linear infinite alternate;
+  }
+  .is-active .journey-water .flat-illustration { animation: journey-swell 1.4s ease-in-out infinite alternate; }
+}
+@keyframes journey-rotor { to { transform: scaleX(.18); } }
+@keyframes journey-swell { from { transform: translateY(-1%) rotate(-1.5deg); } to { transform: translateY(1%) rotate(1.5deg); } }
+
+/* The road and the tire contact point use the same ellipse in scene coordinates. */
+.car-circuit {
+  position: absolute;
+  inset: 0;
+  --track-unit: min(38cqw, 50cqh, 158px);
+  --car-size: var(--track-unit);
+  --road-half-width: calc(var(--track-unit) * .35);
+  --road-half-height: min(8cqh, 6cqw, 24px);
+  --radius-x: calc(50cqw - var(--road-half-width) - 6px);
+  --radius-y: min(21cqh, 18cqw, 78px);
+  --road-y: 60cqh;
+}
+
+:is(.scene-bus, .scene-firetruck) .car-circuit { --car-size: calc(var(--track-unit) * 1.1); }
+.circuit-road { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 4px 0 #996f6020); }
+.motion-siren .car-circuit {
+  --road-half-width: calc(var(--track-unit) * .23);
+  --radius-x: calc(50cqw - var(--road-half-width) - 3px);
+  --radius-y: min(28cqh, 24cqw);
+  --road-y: 57cqh;
+}
+.circuit-road ellipse { cx: 50cqw; cy: var(--road-y); }
+.road-outer {
+  rx: calc(var(--radius-x) + var(--road-half-width));
+  ry: calc(var(--radius-y) + var(--road-half-height));
+}
+.road-inner {
+  rx: calc(var(--radius-x) - var(--road-half-width));
+  ry: calc(var(--radius-y) - var(--road-half-height));
+}
+.road-centerline {
+  rx: var(--radius-x);
+  ry: var(--radius-y);
+  stroke-width: clamp(2px, .6cqw, 3.5px);
+  stroke-dasharray: clamp(6px, 2.4cqw, 15px) clamp(7px, 2.8cqw, 18px);
+}
+
+.circuit-park {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: var(--road-y);
+  width: min(calc((var(--radius-x) - var(--road-half-width)) * 1.65), 180px);
+  height: auto;
+  transform: translate(-50%, -75%);
+}
+
+@property --car-lap {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.circuit-car {
+  --heading: cos(var(--car-lap));
+  --bend: sin(var(--car-lap));
+  /* Align the model's nose with the tangent in its camera's ground plane. */
+  --car-yaw: atan2(calc(var(--radius-y) * var(--bend)), calc(var(--radius-x) * var(--heading) * .32));
+  --depth: calc(.87 + .13 * var(--heading));
+  position: absolute;
+  z-index: calc(2 + sign(var(--heading)));
+  left: calc(50% - var(--car-size) / 2);
+  top: calc(var(--road-y) - var(--car-size) * .75 * .70);
+  width: var(--car-size);
+  height: calc(var(--car-size) * .75);
+  transform-origin: 50% 70%;
+  transform: translate(calc(-1 * var(--radius-x) * var(--bend)), calc(var(--radius-y) * var(--heading))) scale(var(--depth));
+}
+.circuit-car-shadow {
+  position: absolute;
+  left: 50%;
+  top: 70%;
+  width: 85%;
+  height: 55%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #52444247 10%, #59474220 65%, transparent 75%);
+  transform: translate(-50%, -50%) scaleY(.32) rotate(var(--car-yaw));
+}
+
+/* The atlas contains 144 views of the same solid car, in twelve rows.
+   atan2(angle, 1turn) followed by tan expresses the signed angle in turns. */
+.circuit-car-model {
+  position: absolute;
+  inset: 0;
+  --turns: tan(atan2(var(--car-yaw), 1turn));
+  --frame: mod(round(nearest, calc(var(--turns) * 144), 1), 144);
+  --column: mod(var(--frame), 12);
+  --row: round(down, calc(var(--frame) / 12), 1);
+  background-image: var(--vehicle-image);
+  background-repeat: no-repeat;
+  background-size: 1200% 1200%;
+  background-position: calc(var(--column) * 100% / 11) calc(var(--row) * 100% / 11);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .circuit-scene.is-active:not(.scene-firetruck) .circuit-car { animation: car-lap var(--lap-time) cubic-bezier(.32, .08, .68, .92) both; }
+}
+
+.circuit-lightbar {
+  position: absolute;
+  inset: 0;
+}
+/* Project the lamp centers using the same yaw and camera pitch as the vehicle. */
+.circuit-lightbar::before,
+.circuit-lightbar::after {
+  content: "";
+  --side: 1;
+  position: absolute;
+  left: calc(50% - var(--side) * 7.03% * sin(var(--car-yaw)));
+  top: calc(12.27% + var(--side) * 3% * cos(var(--car-yaw)));
+  width: 17%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff5e2 0 7%, #ff625ed9 20%, transparent 70%);
+  opacity: 0;
+}
+.circuit-lightbar::after { --side: -1; }
+.scene-policecar .circuit-lightbar::before {
+  background: radial-gradient(circle, #efffff 0 7%, #71bbffe6 20%, transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-active .circuit-lightbar::before,
+  .is-active .circuit-lightbar::after { animation: siren-flash .48s ease-in-out alternate infinite; }
+  .is-active .circuit-lightbar::after { animation-delay: -.48s; }
+}
+
+@keyframes car-lap {
+  from { --car-lap: 0deg; }
+  to { --car-lap: 360deg; }
+}
+
 .context-construction .context-ground {
   height: 39px;
   background: rgba(178, 127, 69, .25);
@@ -1186,25 +1517,6 @@ button {
   overflow: visible;
 }
 
-.cat-leg {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-}
-
-.cat-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: creature-blink 5.7s ease-in-out infinite;
-}
-
-.cat-ear {
-  transform-box: fill-box;
-  transform-origin: 55% 100%;
-  animation: cat-listen 6.8s ease-in-out infinite;
-}
-
-.scene-cat.is-active .cat-ear { animation-duration: 2.4s; }
-
 .animal-actor {
   position: relative;
   display: block;
@@ -1230,8 +1542,6 @@ button {
 .animal-puppet-canvas { opacity: 0; }
 .animal-puppet.is-ready .animal-puppet-canvas { opacity: 1; }
 .animal-puppet.is-ready .animal-artwork { visibility: hidden; }
-.animal-puppet.is-ready .cat-eye,
-.animal-puppet.is-ready .cat-ear { animation: none; }
 .has-animal-motion .main-emoji { animation: none !important; }
 .has-animal-motion .flat-shadow { transition: none; }
 .is-animating .has-animal-motion .ripple-set i { animation-duration: 1.2s; animation-iteration-count: 4; }
@@ -1349,21 +1659,12 @@ button {
 
 .art-airplane,
 .art-bus,
-.art-car,
-.art-firetruck,
 .art-train,
-.art-ambulance,
-.art-policecar,
 .art-motorcycle,
 .art-bicycle,
 .art-ship,
 .art-helicopter {
   width: clamp(170px, 54vw, 250px);
-}
-
-.art-excavator {
-  width: clamp(190px, 61vw, 280px);
-  height: clamp(142px, 40vw, 190px);
 }
 
 .art-banana,
@@ -1441,7 +1742,6 @@ button {
 .is-animating.motion-spray .main-emoji { animation: motion-spray 3s ease-in-out both; }
 .is-animating.motion-roar .main-emoji { animation: motion-roar 2.7s ease-in-out both; }
 .is-animating.motion-drive .main-emoji { animation: motion-drive 2.8s cubic-bezier(.2,.8,.3,1) both; }
-.is-animating.motion-siren .main-emoji { animation: motion-siren 3s ease-in-out both; }
 .is-animating.motion-chug .main-emoji { animation: motion-chug 3s ease-in-out both; }
 .is-animating.motion-dig .main-emoji { animation: motion-dig 3s ease-in-out both; }
 .is-animating.motion-soar .main-emoji { animation: motion-soar 3s cubic-bezier(.2,.75,.3,1) both; }
@@ -1502,18 +1802,6 @@ button {
   filter: drop-shadow(0 12px 12px rgba(43, 80, 128, .2));
 }
 
-.scene-excavator .main-emoji { animation: none !important; }
-.excavator-illustration { overflow: visible; }
-.scene-excavator .context-prop-one {
-  left: 2%;
-  right: auto;
-  width: 76px;
-  height: 27px;
-  bottom: 26px;
-  animation: none !important;
-}
-.scene-excavator .context-prop-two { left: auto; right: 7%; }
-
 .scene-turtle:not(.is-active) .main-emoji,
 .scene-elephant:not(.is-active) .main-emoji { animation-duration: 6s; }
 
@@ -1525,7 +1813,6 @@ button {
 .scene-bee:not(.is-active) .main-emoji { animation: creature-hover 4.2s ease-in-out infinite; }
 
 .scene-train.stage-idle .main-emoji { animation: idle-engine 3.2s ease-in-out infinite; }
-.scene-firetruck.stage-idle .main-emoji { animation: idle-vehicle 4.2s ease-in-out infinite; }
 .scene-banana.stage-idle .main-emoji,
 .scene-watermelon.stage-idle .main-emoji { animation: idle-fruit 4.4s ease-in-out infinite; }
 .flat-scene-dinosaurs:not(.is-active) .main-emoji { animation: none; }
@@ -1540,9 +1827,6 @@ button {
 .is-animating.motion-chug .scene-train.variant-1 .main-emoji { animation: train-arrive 3.35s cubic-bezier(.2,.72,.25,1) both; }
 .is-animating.motion-chug .scene-train.variant-2 .main-emoji { animation: train-round-trip 3.35s cubic-bezier(.2,.72,.25,1) both; }
 
-.is-animating.motion-spray .scene-firetruck .main-emoji { animation: firetruck-rescue 3.25s cubic-bezier(.2,.78,.28,1) both; }
-.is-animating.motion-spray .scene-firetruck.variant-1 .main-emoji { animation: firetruck-brake 3.25s cubic-bezier(.2,.78,.28,1) both; }
-.is-animating.motion-spray .scene-firetruck.variant-2 .main-emoji { animation: firetruck-patrol 3.25s ease-in-out both; }
 
 .is-animating.motion-chug .train-track {
   animation: track-roll .34s linear .2s 8;
@@ -1553,16 +1837,11 @@ button {
   animation: scenery-pass 2.6s linear .2s both;
 }
 
-.is-animating.motion-spray .scene-firetruck .rescue-road::after { animation: road-pass .42s linear .15s 7; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .rescue-splash i { animation: rescue-splash 1s ease-out .25s 2; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .rescue-splash i:nth-child(2) { animation-delay: .48s; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .rescue-splash i:nth-child(3) { animation-delay: .7s; }
 
 .dust-puffs i,
 .smoke-puffs i,
 .dirt-puffs i,
 .air-lines i,
-.siren-lights i,
 .water-stream i,
 .motion-sparkles i {
   position: absolute;
@@ -1660,15 +1939,6 @@ button {
 .water-stream i:nth-child(2) { right: 14px; top: 7px; transform: scale(.65); }
 .water-stream i:nth-child(3) { right: -19px; top: 14px; transform: scale(.8); }
 
-.main-emoji .truck-water {
-  z-index: 4;
-  width: 54%;
-  height: 38%;
-  left: 78%;
-  top: 24%;
-  border-top-width: 8px;
-  transform: rotate(-11deg) scaleX(.08);
-}
 
 .dinosaur-world {
   overflow: visible;
@@ -1770,45 +2040,7 @@ button {
 
 .dino-clouds i:nth-child(2) { left: auto; right: 2%; top: 10%; transform: scale(.7); opacity: .7; }
 
-.main-emoji .truck-water::before {
-  content: "";
-  position: absolute;
-  width: 17px;
-  height: 9px;
-  left: -13px;
-  top: -12px;
-  border: 2px solid #777e83;
-  border-radius: 6px 2px 2px 6px;
-  background: linear-gradient(#d8dde0, #91999e);
-  box-shadow: inset 0 2px 0 rgba(255,255,255,.52);
-}
 
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .truck-water { animation: water-arc 2.6s ease-out 0s both; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .truck-water i { animation: water-drop .75s ease-out .25s 3; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .truck-water i:nth-child(2) { animation-delay: .5s; }
-.is-animating .scene-firetruck:is(.rescue-spraying, .rescue-out) .truck-water i:nth-child(3) { animation-delay: .75s; }
-
-.siren-lights {
-  position: absolute;
-  width: 112px;
-  height: 42px;
-  left: 50%;
-  top: 12%;
-  transform: translateX(-50%);
-}
-
-.siren-lights i {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #ff5f5f;
-  box-shadow: 0 0 0 9px rgba(255,95,95,.18);
-}
-
-.siren-lights i:first-child { left: 3px; }
-.siren-lights i:last-child { right: 3px; background: #4aa7ff; box-shadow: 0 0 0 9px rgba(74,167,255,.18); }
-.is-animating .siren-lights i { animation: siren-flash .38s ease-in-out .3s 7 alternate; }
-.is-animating .siren-lights i:last-child { animation-delay: .49s; }
 
 .smoke-puffs i {
   width: 26px;
@@ -1876,7 +2108,6 @@ button {
 .roar-rings,
 .scent-curls,
 .ripple-set,
-.rotor-effect,
 .watermelon-open,
 .split-reveal {
   position: absolute;
@@ -1886,17 +2117,29 @@ button {
 
 .paw-trail i {
   position: absolute;
-  left: 19%;
-  bottom: 27px;
-  color: rgba(137, 90, 43, .4);
-  font-size: 13px;
-  font-style: normal;
+  left: 43%;
+  top: var(--pet-floor);
+  width: 9px;
+  height: 7px;
+  border-radius: 55% 65% 45% 50%;
+  background: #a08d55;
   opacity: 0;
-  transform: rotate(-25deg);
+  transform: rotate(-65deg);
 }
 
-.paw-trail i:nth-child(2) { left: 31%; bottom: 18px; }
-.paw-trail i:nth-child(3) { left: 43%; bottom: 27px; }
+.paw-trail i::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -3px;
+  width: 3px;
+  height: 4px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: 4px -2px #a08d55, 8px 0 #a08d55;
+}
+.paw-trail i:nth-child(2) { left: 35%; top: calc(var(--pet-floor) - 3%); }
+.paw-trail i:nth-child(3) { left: 26%; top: calc(var(--pet-floor) - 5%); }
 .is-animating.motion-play .paw-trail i,
 .is-animating.motion-run .paw-trail i { animation: paw-appear .5s ease-out .75s 3 alternate; }
 .is-animating.motion-play .paw-trail i:nth-child(2),
@@ -1910,7 +2153,6 @@ button {
 .has-gsap-motion.is-active .yarn-ball,
 .has-gsap-motion.is-active .cat-cushion,
 .has-gsap-motion.is-active .cat-butterfly,
-.has-gsap-motion.is-active .cat-leg,
 .has-gsap-motion.is-active .dinosaur-puppet,
 .has-gsap-motion.is-active .motion-sparkles i,
 .has-gsap-motion.is-active .paw-trail i,
@@ -1977,26 +2219,6 @@ button {
 .is-animating .ripple-set i { animation: ripple-grow 1.25s ease-out .45s 2; }
 .is-animating .ripple-set i:nth-child(2) { animation-delay: .74s; }
 .is-animating .ripple-set i:nth-child(3) { animation-delay: 1.03s; }
-
-.rotor-effect i {
-  --rotor-offset: 0deg;
-  position: absolute;
-  width: 148px;
-  height: 7px;
-  left: calc(50% - 74px);
-  top: 31px;
-  border-radius: 999px;
-  background: rgba(79, 79, 72, .55);
-  opacity: 0;
-  transform-origin: center;
-}
-
-.rotor-effect i:last-child {
-  --rotor-offset: 90deg;
-  transform: rotate(90deg);
-}
-
-.is-animating.motion-hover .rotor-effect i { animation: rotor-spin .18s linear .2s 15; }
 
 .is-animating.motion-peel .scene-banana .fruit-leaf { animation: leaf-reaction 1.8s ease-in-out .7s both; }
 
@@ -2066,8 +2288,6 @@ button {
 .is-animating.motion-split .split-reveal { animation: split-show 2.8s ease-in-out both; }
 .is-animating.motion-split .split-left { animation: split-left-open 2.8s ease-in-out both; }
 .is-animating.motion-split .split-right { animation: split-right-open 2.8s ease-in-out both; }
-
-.siren-lights i:nth-child(2) { display: none; }
 
 .is-animating .elephant-water {
   right: 54%;
@@ -2319,11 +2539,6 @@ button {
   97% { transform: translateY(1px) rotate(.5deg); }
 }
 
-@keyframes idle-vehicle {
-  0%, 88%, 100% { transform: translateY(0); }
-  92% { transform: translateY(-2px) rotate(-.4deg); }
-  96% { transform: translateY(1px) rotate(.4deg); }
-}
 
 @keyframes idle-fruit {
   0%, 100% { transform: translateY(0) rotate(0); }
@@ -2354,50 +2569,11 @@ button {
   100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 
-@keyframes firetruck-rescue {
-  0% { opacity: 0; transform: translateX(-126%) scale(.76); }
-  13% { opacity: 1; }
-  46% { transform: translateX(-16%) translateY(-4px) rotate(1deg) scale(.97); }
-  58% { transform: translateX(7%) translateY(1px) rotate(-1deg) scale(1.04,.96); }
-  70% { transform: translateX(-3%) translateY(-2px) rotate(.5deg) scale(1); }
-  100% { opacity: 1; transform: translate(0,0) rotate(0) scale(1); }
-}
 
-@keyframes firetruck-brake {
-  0% { opacity: 0; transform: translateX(-132%) scale(.74); }
-  14% { opacity: 1; }
-  49% { transform: translateX(13%) rotate(1deg) scale(1.02); }
-  59% { transform: translateX(-8%) rotate(-2deg) scale(1.06,.94); }
-  72% { transform: translateX(3%) rotate(1deg) scale(.99,1.02); }
-  100% { opacity: 1; transform: translate(0,0) scale(1); }
-}
 
-@keyframes firetruck-patrol {
-  0%, 100% { transform: translate(0,0) rotate(0) scale(1); }
-  16% { transform: translate(-24px,-4px) rotate(-1deg); }
-  34% { transform: translate(18px,1px) rotate(1deg) scale(1.03,.97); }
-  52% { transform: translate(-9px,-3px) rotate(-1deg); }
-  70% { transform: translate(7px,1px) rotate(1deg); }
-}
 
-@keyframes road-pass {
-  from { background-position-x: 0; }
-  to { background-position-x: -58px; }
-}
 
-@keyframes flame-out {
-  0%, 12% { opacity: 1; transform: scale(1); }
-  35% { opacity: .92; transform: scale(.91, .78) skewX(-4deg); }
-  54% { opacity: .8; transform: scale(.79, .62) skewX(3deg); }
-  76% { opacity: .5; transform: scale(.58, .36) skewX(-3deg); }
-  100% { opacity: 0; transform: scale(.2, .06); }
-}
 
-@keyframes rescue-splash {
-  0% { opacity: 0; transform: translate(0,0) scale(.4); }
-  28% { opacity: 1; }
-  100% { opacity: 0; transform: translate(7px,22px) scale(1.15); }
-}
 
 @keyframes leaf-reaction {
   0%, 100% { transform: rotate(-22deg); }
@@ -2447,18 +2623,6 @@ button {
 @keyframes dino-idle {
   0%, 100% { transform: translateY(0) rotate(0); }
   50% { transform: translateY(-3px) rotate(.6deg); }
-}
-
-@keyframes creature-blink {
-  0%, 77%, 83%, 100% { transform: scaleY(1); }
-  80% { transform: scaleY(.1); }
-}
-
-@keyframes cat-listen {
-  0%, 66%, 86%, 100% { transform: rotate(0); }
-  71% { transform: rotate(-9deg); }
-  77% { transform: rotate(5deg); }
-  82% { transform: rotate(-3deg); }
 }
 
 @keyframes creature-swim {
@@ -2693,15 +2857,6 @@ button {
   100% { opacity: 1; transform: translateX(0) translateY(0) rotate(0) scale(1); }
 }
 
-@keyframes motion-siren {
-  0% { opacity: 0; transform: translateX(-120%) scale(.8); }
-  18% { opacity: 1; }
-  42% { transform: translateX(-15%) translateY(-7px) rotate(3deg) scale(1); }
-  56%, 72% { transform: translateX(0) translateY(-3px) rotate(-2deg) scale(1.03); }
-  64%, 80% { transform: translateX(0) translateY(2px) rotate(2deg) scale(1.03); }
-  100% { opacity: 1; transform: translate(0,0) rotate(0) scale(1); }
-}
-
 @keyframes motion-chug {
   0% { opacity: 0; transform: translateX(-125%) scale(.78); }
   16% { opacity: 1; }
@@ -2805,17 +2960,7 @@ button {
   100% { opacity: 0; transform: translate(-28px,-20px) scale(1.35); }
 }
 
-@keyframes water-arc {
-  0%, 10% { opacity: 0; transform: rotate(-9deg) scaleX(.08); }
-  28%, 72% { opacity: .95; transform: rotate(-9deg) scaleX(1); }
-  100% { opacity: 0; transform: rotate(-6deg) scaleX(.25); }
-}
 
-@keyframes water-drop {
-  0% { opacity: 0; transform: translate(0,0) scale(.45); }
-  30% { opacity: 1; }
-  100% { opacity: 0; transform: translate(24px,34px) scale(1); }
-}
 
 @keyframes siren-flash {
   from { opacity: .18; transform: scale(.55); }
@@ -2866,11 +3011,6 @@ button {
   0% { opacity: 0; transform: scale(.22); }
   26% { opacity: .72; }
   100% { opacity: 0; transform: scale(1.35); }
-}
-
-@keyframes rotor-spin {
-  from { opacity: .36; transform: rotate(var(--rotor-offset)) scaleX(.68); }
-  to { opacity: .78; transform: rotate(calc(var(--rotor-offset) + 360deg)) scaleX(1); }
 }
 
 @keyframes banana-natural-peel {
@@ -2996,6 +3136,28 @@ button {
   .learning-area { grid-column: 2; grid-row: 1 / 4; }
   .learning-card { min-height: 0; }
   .controls, .swipe-tip { display: none; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) and (min-width: 620px) {
+  .learning-card:has(.wide-scene) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(138px, 1fr);
+    grid-template-rows: 1fr repeat(4, auto) 1fr;
+    column-gap: 12px;
+    justify-items: center;
+    padding-inline: 12px;
+  }
+  .flat-scene.wide-scene {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: stretch;
+    height: auto;
+    margin: 0;
+  }
+  .wide-scene ~ .word-group { grid-area: 2 / 2; }
+  .wide-scene ~ .tiny-prompt { grid-area: 3 / 2; }
+  .wide-scene ~ .tap-hint { grid-area: 4 / 2; }
+  .wide-scene ~ .lesson-steps { grid-area: 5 / 2; }
+  .wide-scene ~ .sound-bubble { top: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
