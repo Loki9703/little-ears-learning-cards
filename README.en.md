@@ -10,7 +10,7 @@ An interactive recognition-card app designed for toddlers around 18 to 24 months
 
 ## Features
 
-- 77 learning cards across animals, vehicles, fruits, and dinosaurs
+- 78 learning cards across animals, vehicles, fruits, and dinosaurs
 - Three-stage audio lessons: name, sound or characteristic, and a short fact
 - Google Animated Noto Emoji, original dinosaur illustrations, and custom 2D scenes
 - Tap-to-play lessons, swipe navigation, and previous/next controls
@@ -21,16 +21,28 @@ An interactive recognition-card app designed for toddlers around 18 to 24 months
 ## How to Use
 
 1. Choose Animals, Vehicles, Fruits, or Dinosaurs at the top of the page.
-2. Tap the card to hear the complete three-stage lesson.
+2. Tap a card to hear its name, followed by a sound or a description. Each of the 20 dinosaur cards has a distinct, imaginary call. Turn on lessons to hear a short story after the call.
 3. Swipe horizontally or use the arrow buttons to change cards.
 4. Use the sound button in the top-right corner to mute or restore audio.
+
+The app opens in a full-screen zoo with 21 animals across a meadow, pond, savanna, bamboo grove, aquarium and open sky. The bird flies above the treetops even when you tap the hills below. Use the theme buttons at the top to switch to vehicles, fruit or Dinosaur Valley.
+
+In both the zoo and the valley, each animal or dinosaur fits the screen and keeps its size as it moves, plays sounds and performs. Tap a destination to send it there. Tap the name at the bottom to bring it closer and hear it. You can also tap a dinosaur directly to hear it. Swipe or open the catalog to switch cards. Pausing exploration keeps manual interactions available. With reduced motion enabled, actions show a still pose.
+
+Tap a zoo animal to cycle through four moves. The action button still replays its signature move. Tap the ball for a game of fetch, the box for a kitten playing hide-and-seek or the flower bud to have the elephant water it. The frog and butterfly land on the lily pad or flower you choose.
+
+In the duck pond, tap the water to send the three ducklings there or tap the lotus to have them swim around it. Tap any duckling to cycle through swimming in formation, foraging, diving and splashing. Tap the name at the bottom to hear it and bring all three to the front of the pond.
+
+Tap 拍翅戏水 to make all three ducklings splash. Tap 潜水抓鱼 to watch one duckling dive, surface with a little fish in its bill, and let the fish hop back into the pond. Each tap gives another duckling a turn.
+
+The white goose follows the ducklings in the album. Tap the goose to cycle through drinking, preening, meeting a butterfly and spreading its wings. Tap the butterfly while it's perched or flying away to bring it back to the bill. The goose also drinks, preens and spreads its wings while exploring. Tap the water to guide it, its name to hear it honk, or 曲颈展翅 to play the wing display directly.
 
 ## Tech Stack
 
 - Next.js 16, React 19, and TypeScript
 - vinext, Vite, and a Cloudflare Workers-compatible build
 - Tailwind CSS 4 plus custom CSS animation
-- The puppy and kitten walk across the card on alternating paws and turn at each end. The kitten bats yarn, stretches, and pounces at a butterfly. The duck, cow, sheep, and elephant use articulated original artwork
+- All 21 animals use original SVG artwork. The puppy and kitten walk across the card and turn at each end. The kitten bats yarn, stretches, and pounces at a butterfly. Other animals have their own movements, including the elephant spraying water and the fish blowing bubbles.
 - GSAP and `@gsap/react` for the dog and cat's ball, yarn, and butterfly props
 - Lottie Web
 - OpenAI Sites hosting configuration
@@ -64,7 +76,8 @@ app/
 ├── AnimatedLearningScene.tsx  # 2D scenes and motion choreography
 ├── NotoLottieAnimation.tsx    # Lottie animation loader
 ├── AnimalIllustration.tsx     # Animal clock, joint rendering, and static fallback
-├── animalMotion.ts            # Gaits, expressions, and rigs for 20 animals
+├── animalMotion.ts            # Gaits and expressions for 21 animals
+├── animals/                   # SVG animal artwork, shared features, and joint animation
 ├── useGsapAnimalTimeline.ts   # GSAP prop timelines for the dog and cat
 ├── globals.css                # Responsive layout and animation styles
 └── credits/page.tsx           # Asset credits and licenses
@@ -79,9 +92,11 @@ public/
 
 1. Add the card data to the appropriate category in `app/page.tsx`.
 2. Add the name, sound or characteristic, and lesson audio under `public/audio/`.
-3. Add the illustration or Lottie asset under `public/illustrations/` or `public/animations/noto/`.
-4. Add simple looping motion in `app/globals.css`; add synchronized character, prop, and effect choreography in `app/useGsapAnimalTimeline.ts`.
+3. Draw new animals in `app/animals/` and register them in `AnimalArt.tsx`. Other categories can use illustrations or Lottie assets under `public/illustrations/` or `public/animations/noto/`.
+4. Configure basic poses in `app/animalMotion.ts`, habitats and zoo actions in `app/zoo/motion.ts`, and zoo props in `app/zoo/effects.ts`. Dinosaur artwork mappings and rigs live in `app/dinosaurMotion.ts`, with actions and props in `app/valley/motion.ts` and `app/valley/effects.ts`. Both themes share the controls in `app/valley/Explorer.tsx` and the animation clock in `app/valley/stage.ts`.
 5. Test the card on portrait mobile, desktop, and reduced-motion settings.
+
+The dinosaur calls and mouth movements ship with the project. To adjust the voices, edit the scores in `scripts/render-dinosaur-calls.py` and run `uv run scripts/render-dinosaur-calls.py` from the project root. Set each card's `storyStart` in seconds within the pause after the spoken story title.
 
 ## Deployment
 
@@ -89,4 +104,4 @@ The repository includes `.openai/hosting.json` for OpenAI Sites. Its current vin
 
 ## Assets and Licenses
 
-Most illustrations come from [Google Noto Emoji](https://github.com/googlefonts/noto-emoji), while animated assets come from [Google Animated Noto Emoji](https://googlefonts.github.io/noto-emoji-animation/). The excavator illustration comes from Wikimedia Commons / Openclipart, and the dinosaur illustrations were created for this project with OpenAI's image generation tool. Third-party assets retain their respective Apache License 2.0, CC BY 4.0, or CC0 1.0 terms. See the in-app credits page and the license files under `public/illustrations/` for details.
+The animal illustrations were drawn for this project. Some vehicle and fruit illustrations come from [Google Noto Emoji](https://github.com/googlefonts/noto-emoji), with animations from [Google Animated Noto Emoji](https://googlefonts.github.io/noto-emoji-animation/). The excavator illustration comes from Wikimedia Commons / Openclipart, and the dinosaur illustrations were created for this project with OpenAI's image generation tool. Third-party assets retain their respective Apache License 2.0, CC BY 4.0, or CC0 1.0 terms. See the in-app credits page and the license files under `public/illustrations/` for details.

@@ -446,11 +446,13 @@ button {
 }
 
 :is(.scene-dog, .scene-cat) {
-  --pet-size: min(46cqw, 76cqh, 196px);
+  --pet-size: min(var(--pet-width, 48cqw), 76cqh, 196px);
   --pet-range: max(0px, 50cqw - var(--pet-size) * .68);
   --pet-floor: calc(50cqh + var(--pet-size) * .44);
   --pet-depth: max(0px, min(50cqh - var(--pet-size) * .5 - 4px, var(--pet-range) * .28));
 }
+
+.scene-dog { --pet-width: 52cqw; }
 
 .scene-dog .art-dog, .scene-cat .art-cat {
   width: var(--pet-size);
@@ -720,6 +722,8 @@ button {
   transform-origin: center bottom;
 }
 
+.cat-playground { z-index: auto; }
+
 .cat-playground::before {
   content: "";
   position: absolute;
@@ -749,8 +753,9 @@ button {
 
 .yarn-ball {
   --yarn-position: -.94;
-  --yarn-reach: .26;
+  --yarn-reach: -.18;
   position: absolute;
+  z-index: 3;
   width: clamp(17px, 5cqw, 27px);
   aspect-ratio: 1;
   left: calc(50% + var(--yarn-position) * var(--pet-range) + var(--yarn-reach) * var(--pet-size));
@@ -773,7 +778,7 @@ button {
   width: 155%;
   height: 68%;
   left: 68%;
-  top: 17px;
+  top: 44%;
   border-bottom: 3px solid #df7e8c;
   border-radius: 50%;
   transform: rotate(9deg);
@@ -1513,6 +1518,7 @@ button {
   user-select: none;
 }
 
+.dog-illustration,
 .cat-illustration {
   overflow: visible;
 }
@@ -1528,8 +1534,7 @@ button {
   will-change: transform;
 }
 
-.animal-artwork,
-.animal-puppet-canvas {
+.animal-artwork {
   position: absolute;
   inset: 0;
   display: block;
@@ -1538,10 +1543,7 @@ button {
   pointer-events: none;
 }
 
-.animal-puppet .animal-artwork { transform: scale(.92); }
-.animal-puppet-canvas { opacity: 0; }
-.animal-puppet.is-ready .animal-puppet-canvas { opacity: 1; }
-.animal-puppet.is-ready .animal-artwork { visibility: hidden; }
+.animal-figure { overflow: visible; }
 .has-animal-motion .main-emoji { animation: none !important; }
 .has-animal-motion .flat-shadow { transition: none; }
 .is-animating .has-animal-motion .ripple-set i { animation-duration: 1.2s; animation-iteration-count: 4; }
@@ -1570,20 +1572,20 @@ button {
 .dinosaur-puppet-canvas { opacity: 0; }
 .dinosaur-puppet.is-ready .dinosaur-puppet-canvas { opacity: 1; }
 .dinosaur-puppet.is-ready .dinosaur-puppet-fallback { visibility: hidden; }
-.has-dinosaur-motion .main-emoji,
-.has-dinosaur-motion .dinosaur-puppet {
+.flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .main-emoji,
+.flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dinosaur-puppet {
   animation: none !important;
 }
-.has-dinosaur-motion .dinosaur-puppet { transform-origin: 50% 86%; }
-.has-dinosaur-motion .flat-shadow { transition: none; }
-.is-animating .has-dinosaur-motion .dust-puffs i {
+.flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dinosaur-puppet { transform-origin: 50% 86%; }
+.flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .flat-shadow { transition: none; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dust-puffs i {
   animation: dust-float .8s ease-out 1.35s 3;
 }
-.is-animating .has-dinosaur-motion .dust-puffs i:nth-child(2) { animation-delay: 1.65s; }
-.is-animating .has-dinosaur-motion .dust-puffs i:nth-child(3) { animation-delay: 2.75s; }
-.is-animating .has-dinosaur-motion .dino-footprints i { animation-delay: 1.4s; }
-.is-animating .has-dinosaur-motion .dino-footprints i:nth-child(2) { animation-delay: 1.9s; }
-.is-animating .has-dinosaur-motion .dino-footprints i:nth-child(3) { animation-delay: 2.8s; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dust-puffs i:nth-child(2) { animation-delay: 1.65s; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dust-puffs i:nth-child(3) { animation-delay: 2.75s; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dino-footprints i { animation-delay: 1.4s; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dino-footprints i:nth-child(2) { animation-delay: 1.9s; }
+.is-animating .flat-scene-dinosaurs:has(.dinosaur-puppet.is-ready) .dino-footprints i:nth-child(3) { animation-delay: 2.8s; }
 .flat-scene-dinosaurs:not(.is-active) .dinosaur-puppet:not(.is-ready) {
   transform-origin: 50% 88%;
   animation: idle-breathe 5.6s ease-in-out infinite;
@@ -2289,13 +2291,6 @@ button {
 .is-animating.motion-split .split-left { animation: split-left-open 2.8s ease-in-out both; }
 .is-animating.motion-split .split-right { animation: split-right-open 2.8s ease-in-out both; }
 
-.is-animating .elephant-water {
-  right: 54%;
-  left: auto;
-  transform-origin: 100% 50%;
-  animation: elephant-water-arc 2.6s ease-out .35s both;
-}
-
 .sound-bubble {
   position: absolute;
   top: 56px;
@@ -2315,6 +2310,20 @@ button {
 .sound-bubble.visible {
   opacity: 1;
   transform: rotate(4deg) scale(1);
+}
+
+@media (max-width: 540px) {
+  .flat-scene-animals:not(.scene-dog) + .sound-bubble,
+  .flat-scene-dinosaurs + .sound-bubble {
+    top: 10px;
+    right: 16px;
+    padding: 4px 9px;
+    border-width: 2px;
+    font-size: 14px;
+  }
+
+  .flat-scene-animals:not(.wide-scene) .model-2d-badge { right: 0; bottom: 0; }
+  .flat-scene-animals.is-active .model-2d-badge { opacity: 0; }
 }
 
 .word-group {
@@ -3075,12 +3084,6 @@ button {
   0%, 30% { transform: translateX(0) rotate(0); }
   52%, 82% { transform: translateX(25px) rotate(10deg); }
   100% { transform: translateX(0) rotate(0); }
-}
-
-@keyframes elephant-water-arc {
-  0%, 10% { opacity: 0; transform: rotate(9deg) scaleX(-.08); }
-  28%, 72% { opacity: .95; transform: rotate(9deg) scaleX(-1); }
-  100% { opacity: 0; transform: rotate(6deg) scaleX(-.25); }
 }
 
 @keyframes tap-tap {

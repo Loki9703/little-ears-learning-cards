@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import BananaIllustration from "./BananaIllustration";
 import CatIllustration from "./CatIllustration";
 import DogIllustration from "./DogIllustration";
 import AnimalIllustration from "./AnimalIllustration";
+import AnimalArt from "./animals/AnimalArt";
+import { animalProfiles } from "./animalMotion";
 import FireRescueCircuit from "./FireRescueCircuit";
 import VehicleCircuit, { circuitVehicles } from "./VehicleCircuit";
 import VehicleJourney, { vehicleJourneys } from "./VehicleJourney";
 import DinosaurIllustration from "./DinosaurIllustration";
+import { dinosaurIllustrationByName as dinosaurSlugs } from "./dinosaurMotion";
 import NotoLottieAnimation from "./NotoLottieAnimation";
 import TyrannosaurusIllustration from "./TyrannosaurusIllustration";
 import TrainIllustration from "./TrainIllustration";
@@ -28,29 +31,10 @@ type Props = {
   motionCycle: number;
   motionVariant: number;
   playStage: "name" | "sound" | "lesson" | null;
+  audioPlayer: RefObject<HTMLAudioElement | null>;
 };
 
 const illustrationByName: Record<string, string> = {
-  小狗: "dog",
-  小猫: "cat",
-  小鸭: "duck",
-  小牛: "cow",
-  小羊: "sheep",
-  小鸟: "bird",
-  大公鸡: "rooster",
-  小猪: "pig",
-  小马: "horse",
-  小青蛙: "frog",
-  大象: "elephant",
-  狮子: "lion",
-  小兔子: "rabbit",
-  小乌龟: "turtle",
-  小鱼: "fish",
-  小猴子: "monkey",
-  小熊: "bear",
-  大熊猫: "panda",
-  蝴蝶: "butterfly",
-  小蜜蜂: "bee",
   小汽车: "car",
   公交车: "bus",
   消防车: "firetruck",
@@ -89,44 +73,9 @@ const illustrationByName: Record<string, string> = {
   牛油果: "avocado",
 };
 
-const dinosaurIllustrationByName: Record<string, string> = {
-  霸王龙: "tyrannosaurus",
-  三角龙: "triceratops",
-  腕龙: "brachiosaurus",
-  剑龙: "stegosaurus",
-  迅猛龙: "velociraptor",
-  甲龙: "ankylosaurus",
-  副栉龙: "parasaurolophus",
-  棘龙: "spinosaurus",
-  无齿翼龙: "pteranodon",
-  雷龙: "brontosaurus",
-  梁龙: "diplodocus",
-  异特龙: "allosaurus",
-  双冠龙: "dilophosaurus",
-  食肉牛龙: "carnotaurus",
-  禽龙: "iguanodon",
-  肿头龙: "pachycephalosaurus",
-  镰刀龙: "therizinosaurus",
-  鸭嘴龙: "hadrosaurus",
-  恐爪龙: "deinonychus",
-  阿根廷龙: "argentinosaurus",
-};
+const dinosaurIllustrationByName: Record<string, string> = dinosaurSlugs;
 
 const notoAnimationByName: Record<string, string> = {
-  小鸟: "bird",
-  大公鸡: "rooster",
-  小猪: "pig",
-  小马: "horse",
-  小青蛙: "frog",
-  狮子: "lion",
-  小兔子: "rabbit",
-  小乌龟: "turtle",
-  小鱼: "fish",
-  小猴子: "monkey",
-  小熊: "bear",
-  大熊猫: "panda",
-  蝴蝶: "butterfly",
-  小蜜蜂: "bee",
   火车: "train",
   飞机: "airplane",
   摩托车: "motorcycle",
@@ -161,6 +110,7 @@ const fruityMotions = new Set(["roll", "peel", "split", "jiggle", "sway", "pop",
 
 const animalContextByName: Record<string, "garden" | "farm" | "pond" | "savanna"> = {
   小鸭: "pond",
+  大白鹅: "pond",
   小牛: "farm",
   小羊: "farm",
   大象: "savanna",
@@ -191,9 +141,10 @@ function Dots({ className }: { className: string }) {
   return <span className={className} aria-hidden="true"><i /><i /><i /></span>;
 }
 
-export default function AnimatedLearningScene({ category, name, fallbackEmoji, motion, isActive, motionCycle, motionVariant, playStage }: Props) {
+export default function AnimatedLearningScene({ category, name, fallbackEmoji, motion, isActive, motionCycle, motionVariant, playStage, audioPlayer }: Props) {
   const sceneRef = useRef<HTMLDivElement | null>(null);
-  const illustration = illustrationByName[name];
+  const animal = category === "animals" ? animalProfiles[name] : undefined;
+  const illustration = animal?.slug ?? illustrationByName[name];
   const dinosaurIllustration = dinosaurIllustrationByName[name];
   const assetSlug = dinosaurIllustration ?? illustration;
   const src = dinosaurIllustration ? `/illustrations/dinosaurs/${dinosaurIllustration}.webp` : illustration ? `/illustrations/${illustration}.svg` : "";
@@ -215,7 +166,6 @@ export default function AnimatedLearningScene({ category, name, fallbackEmoji, m
   const isBanana = name === "香蕉";
   const isWatermelon = name === "西瓜";
   const isSplitFruit = motion === "split";
-  const isElephant = name === "大象";
   const wideScene = isDog || isCat || hasCircuit || isForklift || isExcavator || !!journey;
   const isDinosaur = category === "dinosaurs";
   const hasGsapMotion = hasGsapAnimalTimeline(name);
@@ -230,7 +180,7 @@ export default function AnimatedLearningScene({ category, name, fallbackEmoji, m
   }, [name, isActive, motionCycle, isFiretruck, journey]);
 
   return (
-    <div ref={sceneRef} className={`flat-scene flat-scene-${category} scene-${assetSlug ?? "fallback"} variant-${motionVariant} stage-${playStage ?? (isActive ? "action" : "idle")}${wideScene ? " wide-scene" : ""}${hasCircuit ? " circuit-scene" : ""}${animatedSrc ? " has-noto-animation" : ""}${hasGsapMotion ? " has-gsap-motion" : ""}${isActive ? " is-active" : ""}`} aria-label={`${name}的二维卡通动画`}>
+    <div ref={sceneRef} className={`flat-scene flat-scene-${category} scene-${assetSlug ?? "fallback"} variant-${motionVariant} stage-${playStage ?? (isActive ? "action" : "idle")}${wideScene ? " wide-scene" : ""}${hasCircuit ? " circuit-scene" : ""}${animatedSrc ? " has-noto-animation" : ""}${hasGsapMotion ? " has-gsap-motion" : ""}${animal ? " has-animal-motion" : ""}${isActive ? " is-active" : ""}`} aria-label={`${name}的二维卡通动画`}>
       {!hasCircuit && !isForklift && !isExcavator && !journey && <>
         <span className="flat-halo" aria-hidden="true" />
         <span className="flat-shadow" aria-hidden="true" />
@@ -294,16 +244,15 @@ export default function AnimatedLearningScene({ category, name, fallbackEmoji, m
       {journey ? <VehicleJourney key={name} journey={journey} src={src} animatedSrc={animatedSrc} isActive={isActive} playKey={motionCycle} />
         : isFiretruck ? <FireRescueCircuit isActive={isActive} playKey={motionCycle} /> : circuitVehicle ? <VehicleCircuit key={circuitVehicle} vehicle={circuitVehicle} /> : <span className="flat-animation-set" key={animationSetKey}>
         <span className={`main-emoji flat-art art-${assetSlug ?? "fallback"}`} aria-hidden="true">
-          {category === "animals" ? (
+          {animal ? (
             <AnimalIllustration name={name} isActive={isActive} playKey={motionCycle} variant={motionVariant}>
-              {isDog ? <DogIllustration /> : isCat ? <CatIllustration /> : animatedSrc ? (
-                <NotoLottieAnimation animationSrc={animatedSrc} fallbackSrc={src} isPlaying={isActive} playKey={motionCycle} idlePlayback />
-              ) : <img className="flat-illustration" src={src} alt="" draggable={false} />}
+              {animal.slug === "dog" ? <DogIllustration /> : animal.slug === "cat" ? <CatIllustration /> :
+                <AnimalArt slug={animal.slug} />}
             </AnimalIllustration>
           ) : isTyrannosaurus ? (
-            <TyrannosaurusIllustration isActive={isActive} playKey={motionCycle} variant={motionVariant} playStage={playStage} />
+            <TyrannosaurusIllustration isActive={isActive} playKey={motionCycle} variant={motionVariant} playStage={playStage} audioPlayer={audioPlayer} />
           ) : dinosaurIllustration ? (
-            <DinosaurIllustration slug={dinosaurIllustration} isActive={isActive} playKey={motionCycle} variant={motionVariant} playStage={playStage} />
+            <DinosaurIllustration slug={dinosaurIllustration} isActive={isActive} playKey={motionCycle} variant={motionVariant} playStage={playStage} audioPlayer={audioPlayer} />
           ) : isAirplane ? (
             <AirplaneIllustration isActive={isActive} playKey={motionCycle} />
           ) : isExcavator ? (
@@ -328,7 +277,7 @@ export default function AnimatedLearningScene({ category, name, fallbackEmoji, m
 
         <span className="motion-effects" aria-hidden="true">
           {dustyMotions.has(motion) && !isForklift && <Dots className="dust-puffs" />}
-          {motion === "spray" && <Dots className={`water-stream ${isElephant ? "elephant-water" : ""}`} />}
+          {motion === "spray" && !animal && <Dots className="water-stream" />}
           {motion === "chug" && !isTrain && <Dots className="smoke-puffs" />}
           {motion === "dig" && !isExcavator && <Dots className="dirt-puffs" />}
           {airyMotions.has(motion) && <Dots className="air-lines" />}

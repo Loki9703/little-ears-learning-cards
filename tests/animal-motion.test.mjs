@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { createServer } from "vite";
 
 const source = await readFile(new URL("../app/animalMotion.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
@@ -9,11 +12,17 @@ const { animalProfiles, animalRigs, animalMouths, animalPose, animalFootstep, pe
   dogWalk, catWalk, catPlayEnd, DOG_ACTION_SECONDS, CAT_ACTION_SECONDS, ANIMAL_ACTION_SECONDS } =
   await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
-test("every animal card has a motion profile and its existing artwork", async () => {
+test("every animal card has a motion profile, artwork and three local audio clips", async () => {
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const animalSection = page.slice(page.indexOf("  animals: {"), page.indexOf("  vehicles: {"));
   const names = [...animalSection.matchAll(/name: "([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(names.length, 20);
+  assert.equal(names.length, 21);
+  assert.equal(names[names.indexOf("小鸭") + 1], "大白鹅");
+  for (const field of ["audio", "effect", "lesson"]) {
+    const clips = [...animalSection.matchAll(new RegExp(field + ': "(/audio/[^"]+)"', "g"))];
+    assert.equal(clips.length, names.length);
+    await Promise.all(clips.map(([, path]) => access(new URL("../public" + path, import.meta.url))));
+  }
   assert.deepEqual(Object.keys(animalProfiles).sort(), names.sort());
   await Promise.all(Object.values(animalProfiles).map(({ slug }) => access(new URL(`../public/illustrations/${slug}.svg`, import.meta.url))));
   assert.deepEqual(Object.keys(animalRigs).sort(), ["cow", "duck", "elephant", "sheep"]);
@@ -25,6 +34,82 @@ test("every animal card has a motion profile and its existing artwork", async ()
   for (const mouth of Object.values(animalMouths)) {
     assert.ok(mouth.line[2] - mouth.line[0] > .03);
     assert.ok(mouth.opening > 0 && mouth.opening <= .06 && mouth.opening <= mouth.depth);
+  }
+});
+
+function motionServer() {
+  return createServer({
+    configFile: false,
+    appType: "custom",
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+}
+
+test("every animal renders its own SVG before animation or external assets load", async () => {
+  const vite = await motionServer();
+  try {
+    const { default: Scene } = await vite.ssrLoadModule("/app/AnimatedLearningScene.tsx");
+    for (const [name, { slug }] of Object.entries(animalProfiles)) {
+      const html = renderToStaticMarkup(createElement(Scene, {
+        category: "animals", name, isActive: false, motionCycle: 0, motionVariant: 0, playStage: null,
+      }));
+      // The scene suppresses the generic CSS bounce throughout playback.
+      assert.match(html, /\bhas-animal-motion\b/, name);
+      const playing = renderToStaticMarkup(createElement(Scene, {
+        category: "animals", name, isActive: true, motionCycle: 1, motionVariant: 0, playStage: "sound",
+      }));
+      assert.match(playing, /\bhas-animal-motion\b/, name);
+      const svg = html.match(/<svg\b.*?<\/svg>/s)?.[0];
+      assert.ok(svg?.includes('viewBox="0 0 128 128"'), name);
+      const marker = slug === "dog" || slug === "cat" ? `${slug}-illustration` : `data-species="${slug}"`;
+      assert.ok(svg.includes(marker), name);
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity|<image\b/);
+      for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) {
+        assert.ok(svg.includes(`id="${id}"`), `${slug} missing ${id}`);
+      }
+    }
+  } finally {
+    await vite.close();
+  }
+});
+
+test("both bears stand on their hind paws, walk on all fours and settle back down", async (t) => {
+  const vite = await motionServer();
+  t.after(() => vite.close());
+  const { bearFrame } = await vite.ssrLoadModule("/app/animals/bearMotion.ts");
+  for (const profile of [animalProfiles.小熊, animalProfiles.大熊猫]) {
+    const sample = (age, activity = 1) => {
+      const pose = animalPose(profile, age, activity, 0, age);
+      const { limbs } = bearFrame(pose, profile.slug === "panda");
+      return limbs.map(({ paw }) => ({ x: paw.x + 128 * pose.travelX, y: paw.y }));
+    };
+    const rest = sample(0);
+    assert.equal(rest.length, 4);
+    assert.ok(rest.every(paw => paw.y > 100));
+    for (const age of [.5, 5.4]) {
+      sample(age).forEach((paw, i) => assert.ok(petLegs[i].hind ? paw.y > 105 : paw.y < 90));
+    }
+    for (const start of [1.05, 2.85]) {
+      const lifted = new Set();
+      const planted = new Set();
+      const ground = sample(start);
+      for (let offset = 0; offset < 1.25; offset += .01) {
+        const paws = sample(start + offset);
+        const next = sample(start + offset + .001);
+        paws.forEach(({ x, y }, i) => {
+          if (ground[i].y - y > 3) lifted.add(i);
+          if (y === ground[i].y && next[i].y === y) {
+            assert.ok(Math.abs(next[i].x - x) < 1e-8);
+            planted.add(i);
+          }
+        });
+      }
+      assert.equal(lifted.size, 4);
+      assert.equal(planted.size, 4);
+    }
+    assert.deepEqual(sample(.5, 0), rest);
+    assert.deepEqual(sample(ANIMAL_ACTION_SECONDS), rest);
   }
 });
 
@@ -67,6 +152,15 @@ test("the duck alternates footfalls on land and paddles in its swimming variatio
   assert.notEqual(swimming.travelX, 0);
   assert.notEqual(swimming.travelY, 0);
   assert.notEqual(animalPose(duck, 5.3, 1, 0, 5.3).wings, 0);
+});
+
+test("birds and insects flap more strongly during playback and settle back into idle motion", () => {
+  for (const name of ["小鸭", "大白鹅", "小鸟", "大公鸡", "蝴蝶", "小蜜蜂"]) {
+    const wings = (energy, age) => animalPose(animalProfiles[name], .1, energy, 0, age).wings;
+    const idle = wings(0, 0);
+    assert.ok(idle > 0 && wings(1, 1.6) > idle, name);
+    assert.equal(wings(1, ANIMAL_ACTION_SECONDS), idle);
+  }
 });
 
 test("footfalls keep stance feet grounded and remain continuous at the swing boundary", () => {

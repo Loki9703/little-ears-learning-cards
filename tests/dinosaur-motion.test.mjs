@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
@@ -9,7 +10,7 @@ async function loadTypeScript(path) {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 }
 
-const { dinosaurPose, dinosaurRigs, dinosaurMouths, dinosaurFootstep, DINOSAUR_ACTION_SECONDS } = await loadTypeScript("../app/dinosaurMotion.ts");
+const { dinosaurCallMouth, dinosaurPose, dinosaurRigs, dinosaurMouths, dinosaurFootstep, DINOSAUR_ACTION_SECONDS } = await loadTypeScript("../app/dinosaurMotion.ts");
 const { createDinosaurRenderer } = await loadTypeScript("../app/dinosaurRenderer.ts");
 
 test("every dinosaur illustration has an anatomically bounded motion rig", async () => {
@@ -21,6 +22,42 @@ test("every dinosaur illustration has an anatomically bounded motion rig", async
       assert.ok(rig[key].every((value) => Number.isFinite(value) && value > 0 && value < 1));
     }
   }
+});
+
+test("each dinosaur has a distinct call and a matching mouth curve", async () => {
+  const dir = new URL("../public/audio/dinosaurs/calls/", import.meta.url);
+  const curves = JSON.parse(await readFile(new URL("../app/dinosaurCallEnvelopes.json", import.meta.url), "utf8"));
+  const slugs = Object.keys(dinosaurRigs).sort();
+  assert.deepEqual((await readdir(dir)).sort(), slugs.map((slug) => slug + ".wav"));
+  assert.deepEqual(Object.keys(curves).sort(), slugs);
+  const sounds = new Set();
+  for (const slug of slugs) {
+    const wav = await readFile(new URL(slug + ".wav", dir));
+    assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+    assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+    assert.equal(wav.readUInt16LE(20), 1); // PCM
+    assert.equal(wav.readUInt16LE(22), 1);
+    assert.equal(wav.readUInt32LE(24), 24000);
+    assert.equal(wav.readUInt16LE(34), 16);
+    const pcm = wav.subarray(44);
+    sounds.add(createHash("sha256").update(pcm).digest("hex"));
+    const seconds = pcm.length / (24000 * 2);
+    assert.ok(seconds > 1.5 && seconds < 3, slug);
+    let peak = 0;
+    for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+    assert.ok(peak > 1000 && peak < 21000, slug);
+
+    const curve = curves[slug];
+    assert.match(curve, /^0[0-9]+0$/);
+    assert.equal(curve.length, Math.ceil(seconds * 20) + 1, slug);
+    assert.equal(dinosaurCallMouth(curve, seconds), 0, slug);
+    const loud = dinosaurCallMouth(curve, curve.indexOf("9") / 20);
+    assert.ok(loud > .99, slug);
+    assert.ok(dinosaurPose(dinosaurRigs[slug], 1.3, 1, 0, true, 1.3, loud).mouth > .99);
+    assert.equal(dinosaurPose(dinosaurRigs[slug], .5, 1, 0, true, .5, 0).mouth, 0);
+  }
+  assert.equal(sounds.size, slugs.length);
+  assert.equal(dinosaurCallMouth("090", .025), .5);
 });
 
 test("every mouth has a valid lip line and a limited jaw opening", () => {

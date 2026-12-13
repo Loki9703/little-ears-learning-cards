@@ -54,15 +54,18 @@ export function useGsapAnimalTimeline(sceneRef: RefObject<HTMLDivElement | null>
       }
       const { across, home } = catWalk;
       if (yarn && spool && motionVariant === 0) {
-        // The ball sits beside the leading paw after each pivot, then rolls ahead.
+        // Start clear of the kitten, then roll up to the leading paw at the turn.
         const swat = across.start - .06;
         const returnSwat = home.start - .06;
         const roll = { duration: across.end - across.start - .20, ease: "power1.out" };
         const rollBack = { duration: home.end - home.start, ease: "power1.out" };
-        timeline.fromTo(yarn, { "--yarn-position": -.94, "--yarn-reach": .26 },
-          { "--yarn-position": .85, "--yarn-reach": -.26, ...roll }, swat)
-          .fromTo(spool, { rotation: 0 }, { rotation: 600, ...roll }, swat)
-          .to(yarn, { "--yarn-position": -.94, "--yarn-reach": .26, ...rollBack }, returnSwat)
+        const approach = { duration: .74, ease: "sine.inOut" };
+        timeline.fromTo(yarn, { "--yarn-position": -.94, "--yarn-reach": -.18 },
+          { "--yarn-reach": .26, ...approach }, swat - .88)
+          .fromTo(spool, { rotation: 0 }, { rotation: 240, ...approach }, swat - .88)
+          .to(yarn, { "--yarn-position": .85, "--yarn-reach": -.26, ...roll }, swat)
+          .to(spool, { rotation: 600, ...roll }, swat)
+          .to(yarn, { "--yarn-position": -.94, "--yarn-reach": -.18, ...rollBack }, returnSwat)
           .to(spool, { rotation: 0, ...rollBack }, returnSwat);
       }
       if (cushion && motionVariant === 1) {

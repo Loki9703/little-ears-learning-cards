@@ -18,6 +18,7 @@ export const catWalk = {
 export const CAT_ACTION_SECONDS = catWalk.home.end + .48;
 export const CAT_POUNCE_HEIGHT = .23;
 export const PET_REST_HEADING = -.54;
+export const bearWalk = { distance: .26, steps: 2 };
 
 type AnimalProfile = {
   slug: string;
@@ -27,10 +28,11 @@ type AnimalProfile = {
   facing: -1 | 1;
 };
 
-export const animalProfiles: Record<string, AnimalProfile> = {
+const profiles = {
   小狗: { slug: "dog", gait: "walk", distance: .94, steps: 4, facing: -1 },
   小猫: { slug: "cat", gait: "walk", distance: .94, steps: 3, facing: -1 },
   小鸭: { slug: "duck", gait: "waddle", distance: .21, steps: 3, facing: -1 },
+  大白鹅: { slug: "goose", gait: "waddle", distance: .2, steps: 2, facing: -1 },
   小牛: { slug: "cow", gait: "amble", distance: .15, steps: 2, facing: -1 },
   小羊: { slug: "sheep", gait: "hop", distance: .19, steps: 2, facing: -1 },
   小鸟: { slug: "bird", gait: "flutter", distance: .23, steps: 3, facing: -1 },
@@ -43,15 +45,17 @@ export const animalProfiles: Record<string, AnimalProfile> = {
   小兔子: { slug: "rabbit", gait: "hop", distance: .23, steps: 2, facing: -1 },
   小乌龟: { slug: "turtle", gait: "crawl", distance: .11, steps: 2, facing: -1 },
   小鱼: { slug: "fish", gait: "swim", distance: .24, steps: 3, facing: -1 },
-  小猴子: { slug: "monkey", gait: "hop", distance: .19, steps: 2, facing: -1 },
-  小熊: { slug: "bear", gait: "amble", distance: .14, steps: 2, facing: -1 },
-  大熊猫: { slug: "panda", gait: "amble", distance: .13, steps: 2, facing: -1 },
+  小猴子: { slug: "monkey", gait: "walk", distance: .19, steps: 2, facing: -1 },
+  小熊: { slug: "bear", gait: "amble", ...bearWalk, facing: -1 },
+  大熊猫: { slug: "panda", gait: "amble", ...bearWalk, facing: -1 },
   蝴蝶: { slug: "butterfly", gait: "flutter", distance: .25, steps: 4, facing: -1 },
   小蜜蜂: { slug: "bee", gait: "flutter", distance: .25, steps: 4, facing: -1 },
-};
+} as const satisfies Record<string, AnimalProfile>;
+export type AnimalSlug = (typeof profiles)[keyof typeof profiles]["slug"];
+export const animalProfiles: Record<string, AnimalProfile & { slug: AnimalSlug }> = profiles;
 
-// Joint coordinates are measured on the existing 128 × 128 Noto illustrations.
-// The other animals keep their original multi-part Lottie expressions.
+// Reference measurements for the original 128 × 128 artwork in public/illustrations.
+// The card illustrations now carry their own SVG joints.
 export const animalRigs: Record<string, ArtworkRig> = {
   duck: {
     head: [.36, .21, .28, .26], neck: [.392, .405],
@@ -141,10 +145,12 @@ export function animalPose(profile: AnimalProfile, time: number, energy: number,
   const rhythm = .6 + .4 * Math.cos(age * Math.PI * 4) ** 2;
   const hopping = profile.gait === "hop" || (profile.slug === "horse" && variant === 2);
   const flying = profile.gait === "flutter";
-  const swimming = profile.gait === "swim" || (profile.slug === "duck" && variant === 1 && age >= 2.6);
+  const swimming = profile.gait === "swim" || (profile.gait === "waddle" && variant === 1 && age >= 2.6);
   const walking = !flying && !swimming;
   const bounce = Math.sin(phase * Math.PI) ** 2 * moving;
   const turn = (smooth((age - 2.38) / .35) - smooth((age - 4.25) / .35)) * activity;
+  const flapping = flying || profile.slug === "rooster" || profile.gait === "waddle";
+  const beat = profile.slug === "bee" ? 18 : profile.slug === "butterfly" ? 8 : 12;
 
   const pose = {
     head: Math.sin(time * 1.8) * .012 - call * .055,
@@ -157,7 +163,7 @@ export function animalPose(profile: AnimalProfile, time: number, energy: number,
     breath: Math.sin(time * 1.65) * .008,
     blink: gesture(time % 5.7, 4.5, .09, .03, .13),
     mouth: call * rhythm,
-    wings: profile.slug === "duck" ? Math.sin(time * 13) * flourish * .19
+    wings: flapping ? Math.sin(time * beat) * ((flying ? .11 : .02) + moving * .12 + flourish * .17 + call * .04)
       : profile.slug === "elephant" ? Math.sin(time * 6) * (.025 + flourish * .08) : 0,
     accent: profile.slug === "elephant" ? -.24 * call + Math.sin(time * 2.2) * .025
       : profile.slug === "cat" ? Math.sin(time * 5) * (.025 + call * .08) : 0,
@@ -173,8 +179,24 @@ export function animalPose(profile: AnimalProfile, time: number, energy: number,
       : (flying || swimming) ? Math.sin(phase * Math.PI) * moving * .065 : 0,
     scaleX: 1 + (hopping ? bounce * .025 : 0),
     scaleY: 1 - (hopping ? bounce * .02 : 0),
-    stretch: 0, crouch: 0, pawTap: 0,
+    stretch: 0, crouch: 0, pawTap: 0, rise: 0,
   };
+
+  if (profile.slug === "monkey") pose.rise = moving;
+
+  if (profile.slug === "frog") {
+    // The small card has less clearance under the feet than the pond.
+    pose.stretch = .44 * bounce;
+    pose.crouch = .65 * (moving - bounce);
+    pose.headLift -= .032 * pose.crouch;
+  }
+
+  if (profile.slug === "bear" || profile.slug === "panda") {
+    // Plant the hind paws to stand for the greeting and again after the walk.
+    pose.rise = Math.max(gesture(age, .04, .35, .26, .38), gesture(age, 4.62, .45, .62, .54)) * activity;
+    pose.accent = Math.sin(age * 13) * pose.rise;
+    pose.travelY = 0;
+  }
 
   const isCat = profile.slug === "cat";
   if (profile.slug === "dog" || isCat) {

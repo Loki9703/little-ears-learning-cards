@@ -22,6 +22,9 @@ test("server-renders the learning-card application", async () => {
   const html = await response.text();
   assert.match(html, /<title>小耳朵点点乐｜宝宝认知点读卡<\/title>/);
   assert.match(html, /aria-label="选择认知主题"/);
+  assert.match(html, /aria-label="动物园"/);
+  assert.match(html, /data-animal="dog"/);
+  assert.match(html, /小狗的专属动作，追彩球/);
   assert.match(html, />动物<\/button>/);
   assert.match(html, />车辆<\/button>/);
   assert.match(html, />水果<\/button>/);
@@ -118,7 +121,7 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   for (const audio of storyAudio.filter((asset) => asset.endsWith(".mp3"))) {
     assert.match(page, new RegExp(`/audio/dinosaurs/${audio.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   }
-  assert.ok(!storyAudio.includes("calls"));
+  assert.ok(storyAudio.includes("calls"));
   assert.deepEqual(nameAudio.sort(), [
     "allosaurus-name.wav",
     "ankylosaurus-name.wav",
@@ -149,12 +152,23 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   assert.match(page, /getItem\(LESSON_PREFERENCE_KEY\) === "on"/);
   assert.match(page, /打开小知识讲解/);
   assert.match(page, /if \(lessonOn\)/);
-  assert.match(page, /if \(!lessonOn && category === "dinosaurs"\)/);
-  assert.match(page, /await playClip\(item\.audio \?\? "", 0\.94, session\)/);
+  assert.match(page, /<DinosaurValley/);
+  const valley = await readFile(new URL("../app/valley/DinosaurValley.tsx", import.meta.url), "utf8");
+  assert.match(valley, /正在听模拟叫声/);
+  assert.match(page, /await playClip\(item\.audio\b[\s\S]*?await playSoundAndLesson\(session\)/);
+  assert.match(page, /await playClip\(item\.effect\b[\s\S]*?if \(lessonOn\)[\s\S]*?await playClip\(item\.storyAudio, .*item\.storyStart\)/);
   assert.doesNotMatch(page, /speechSynthesis|SpeechSynthesisUtterance|speakText|narration/);
   assert.doesNotMatch(page, /lessonOn \? item\.storyAudio : item\.shortAudio/);
   assert.doesNotMatch(page, /shortAudio|shortDuration|\/audio\/dinosaurs\/short\//);
-  assert.doesNotMatch(page, /scientificCall|callDuration|科学拟声|\/audio\/dinosaurs\/calls\//);
+  assert.doesNotMatch(dinosaurSection, /scientificCall|科学拟声|真实叫声/);
+  for (const file of nameAudio) {
+    const slug = file.replace("-name.wav", "");
+    const card = dinosaurSection.split("\n").find((line) => line.includes(file));
+    assert.ok(card?.includes('effect: "/audio/dinosaurs/calls/' + slug + '.wav"'), slug);
+    assert.ok(card.includes('storyAudio: "/audio/dinosaurs/' + slug + '-story.mp3"'), slug);
+    const start = Number(card.match(/storyStart: ([\d.]+)/)?.[1]);
+    assert.ok(start > 0 && start < 2.5, slug);
+  }
   assert.match(scene, /dinosaurIllustrationByName/);
   assert.match(scene, /dinosaur-world/);
   for (const motion of ["stomp", "charge", "graze", "tail-swing", "prowl", "club", "crest-call", "sail-stride", "glide"]) {

@@ -3,6 +3,31 @@ type Region = readonly [number, number, number, number];
 
 export const DINOSAUR_ACTION_SECONDS = 5.8;
 
+export const dinosaurIllustrationByName = {
+  霸王龙: "tyrannosaurus",
+  三角龙: "triceratops",
+  腕龙: "brachiosaurus",
+  剑龙: "stegosaurus",
+  迅猛龙: "velociraptor",
+  甲龙: "ankylosaurus",
+  副栉龙: "parasaurolophus",
+  棘龙: "spinosaurus",
+  无齿翼龙: "pteranodon",
+  雷龙: "brontosaurus",
+  梁龙: "diplodocus",
+  异特龙: "allosaurus",
+  双冠龙: "dilophosaurus",
+  食肉牛龙: "carnotaurus",
+  禽龙: "iguanodon",
+  肿头龙: "pachycephalosaurus",
+  镰刀龙: "therizinosaurus",
+  鸭嘴龙: "hadrosaurus",
+  恐爪龙: "deinonychus",
+  阿根廷龙: "argentinosaurus",
+} as const;
+
+export type DinosaurSlug = typeof dinosaurIllustrationByName[keyof typeof dinosaurIllustrationByName];
+
 export type MouthRig = {
   line: Region; // tip x/y, hinge x/y; measured along the lower edge of the upper lip
   curve: number;
@@ -99,7 +124,17 @@ export function dinosaurFootstep(phase: number, stride: number, lift: number) {
   return { x: stride * (.5 - smooth(swing)), y: -lift * Math.sin(Math.PI * swing) ** 2 };
 }
 
-export function dinosaurPose(rig: DinosaurRig, time: number, activity: number, variant: number, teaching = false, actionAge = time) {
+// The audio renderer stores one digit (closed to fully open) every 50 ms.
+export function dinosaurCallMouth(curve: string, seconds: number) {
+  const frame = seconds * 20;
+  if (frame < 0 || frame >= curve.length - 1) return 0;
+  const i = Math.floor(frame);
+  const a = Number(curve[i]);
+  const b = Number(curve[i + 1]);
+  return (a + (b - a) * (frame - i)) / 9;
+}
+
+export function dinosaurPose(rig: DinosaurRig, time: number, activity: number, variant: number, teaching = false, actionAge = time, callOpening?: number) {
   const energy = Math.max(0, Math.min(1, activity));
   const age = Math.max(0, actionAge) % (DINOSAUR_ACTION_SECONDS + 2);
   const winged = rig.kind === "winged";
@@ -118,7 +153,7 @@ export function dinosaurPose(rig: DinosaurRig, time: number, activity: number, v
   const footDirection = -(rig.facing ?? -1);
   const greeting = pulse(age, .08, .28, variant === 1 ? .27 : .12, .3);
   const finalCall = pulse(age, 4.05, .3, .32, .38);
-  const mouth = energy * Math.max(greeting, finalCall * (variant === 2 ? .8 : 1));
+  const mouth = energy * (callOpening ?? Math.max(greeting, finalCall * (variant === 2 ? .8 : 1)));
   const flourish = pulse(age, 4, .3, .55, .65) * energy;
   const breathe = Math.sin(time * 1.65);
   const blinkPhase = time % 5.7;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { dinosaurMouths, dinosaurPose, dinosaurRigs } from "./dinosaurMotion";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import callEnvelopes from "./dinosaurCallEnvelopes.json";
+import { dinosaurCallMouth, dinosaurMouths, dinosaurPose, dinosaurRigs } from "./dinosaurMotion";
 import { createDinosaurRenderer } from "./dinosaurRenderer";
 
 export type DinosaurIllustrationProps = {
@@ -10,9 +11,10 @@ export type DinosaurIllustrationProps = {
   playKey: number;
   variant: number;
   playStage: "name" | "sound" | "lesson" | null;
+  audioPlayer: RefObject<HTMLAudioElement | null>;
 };
 
-export default function DinosaurIllustration({ slug, isActive, playKey, variant, playStage }: DinosaurIllustrationProps) {
+export default function DinosaurIllustration({ slug, isActive, playKey, variant, playStage, audioPlayer }: DinosaurIllustrationProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playbackRef = useRef({ isActive, playKey, variant, playStage });
   const [ready, setReady] = useState(false);
@@ -25,6 +27,7 @@ export default function DinosaurIllustration({ slug, isActive, playKey, variant,
   useEffect(() => {
     const canvas = canvasRef.current;
     const rig = dinosaurRigs[slug];
+    const curve = callEnvelopes[slug as keyof typeof callEnvelopes];
     if (!canvas || !rig) return;
     const actor = canvas.parentElement;
     const scene = canvas.closest(".flat-scene");
@@ -82,7 +85,10 @@ export default function DinosaurIllustration({ slug, isActive, playKey, variant,
       actionAge += delta;
       const target = playback.isActive ? 1 : 0;
       activity += (target - activity) * Math.min(1, delta * 7);
-      const targetPose = dinosaurPose(rig, time, activity, playback.variant, playback.playStage === "sound", actionAge);
+      const calling = playback.playStage === "sound";
+      const player = audioPlayer.current;
+      const opening = calling && curve ? dinosaurCallMouth(curve, player?.currentTime ?? 0) : undefined;
+      const targetPose = dinosaurPose(rig, time, activity, playback.variant, calling, actionAge, opening);
       const blend = Math.min(1, delta * 18);
       for (const key of Object.keys(targetPose) as (keyof typeof targetPose)[]) {
         currentPose[key] += (targetPose[key] - currentPose[key]) * blend;
@@ -97,11 +103,9 @@ export default function DinosaurIllustration({ slug, isActive, playKey, variant,
       lastFrame = 0;
       if (reducedMotion.matches) {
         setReady(false);
-        scene?.classList.remove("has-dinosaur-motion");
         resetPosition();
       } else if (renderer && !document.hidden && visible) {
         draw();
-        scene?.classList.add("has-dinosaur-motion");
         setReady(true);
         frame = requestAnimationFrame(animate);
       }
@@ -119,7 +123,6 @@ export default function DinosaurIllustration({ slug, isActive, playKey, variant,
       renderer?.destroy();
       renderer = null;
       setReady(false);
-      scene?.classList.remove("has-dinosaur-motion");
       resetPosition();
     };
     const resizeObserver = new ResizeObserver(resize);
@@ -147,10 +150,9 @@ export default function DinosaurIllustration({ slug, isActive, playKey, variant,
       canvas.removeEventListener("webglcontextrestored", initialize);
       artwork.onload = null;
       renderer?.destroy();
-      scene?.classList.remove("has-dinosaur-motion");
       resetPosition();
     };
-  }, [slug, src]);
+  }, [slug, src, audioPlayer]);
 
   return (
     <span className={`dinosaur-puppet${ready ? " is-ready" : ""}`} aria-hidden="true">

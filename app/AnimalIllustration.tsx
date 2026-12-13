@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { animalMouths, animalPose, animalProfiles, animalRigs, CAT_POUNCE_HEIGHT } from "./animalMotion";
-import { createDinosaurRenderer } from "./dinosaurRenderer";
+import { useEffect, useRef, type ReactNode } from "react";
+import { animalPose, animalProfiles, CAT_POUNCE_HEIGHT } from "./animalMotion";
+import { bindJoints } from "./animals/joints";
 import { createDogAnimator } from "./DogIllustration";
 import { createCatAnimator } from "./CatIllustration";
 
@@ -16,11 +16,8 @@ type Props = {
 
 export default function AnimalIllustration({ name, isActive, playKey, variant, children }: Props) {
   const actorRef = useRef<HTMLSpanElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const playbackRef = useRef({ isActive, playKey, variant });
-  const [ready, setReady] = useState(false);
   const profile = animalProfiles[name];
-  const rig = profile && animalRigs[profile.slug];
 
   useEffect(() => {
     playbackRef.current = { isActive, playKey, variant };
@@ -29,14 +26,14 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
   useEffect(() => {
     const actor = actorRef.current;
     if (!actor || !profile) return;
-    const canvas = canvasRef.current;
     const scene = actor.closest(".flat-scene");
     const shadow = scene?.querySelector<HTMLElement>(".flat-shadow");
-    const pet = actor.querySelector<SVGSVGElement>(".dog-illustration, .cat-illustration");
-    const drawPet = pet && (profile.slug === "cat" ? createCatAnimator(pet) : createDogAnimator(pet));
+    const svg = actor.querySelector<SVGSVGElement>("svg");
+    if (!svg) return;
+    const drawPet = profile.slug === "dog" ? createDogAnimator(svg)
+      : profile.slug === "cat" ? createCatAnimator(svg) : null;
+    const drawFigure = drawPet ?? bindJoints(svg);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const artwork = new Image();
-    let renderer: ReturnType<typeof createDinosaurRenderer> = null;
     let disposed = false;
     let visible = true;
     let frame = 0;
@@ -52,23 +49,20 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
     let start = { x: 0, depth: 0 };
     let lastPlayKey = playbackRef.current.playKey;
     const pose = animalPose(profile, 0, 0, playbackRef.current.variant, 0);
-    setReady(false);
 
     const resetPosition = () => {
-      drawPet?.(animalPose(profile, 0, 0, 0, 0), 0, 0, 0, stride);
+      drawFigure(animalPose(profile, 0, 0, 0, 0), 0, 0, 0, stride);
       actor.style.removeProperty("transform");
       shadow?.style.removeProperty("transform");
       shadow?.style.removeProperty("opacity");
-      scene?.classList.remove("has-animal-motion");
     };
     const draw = () => {
-      renderer?.draw(pose);
       const x = pose.travelX * horizontalRange;
       const groundY = pose.groundY * verticalRange;
       const position = `translate3d(${x}px, ${groundY + pose.travelY * liftScale}px, 0)`;
       // The articulated pets turn their head, spine and paws within the drawing.
       actor.style.transform = drawPet ? position
-        : `${position} rotateY(${pose.turn * 180}deg) rotate(${pose.lean * 180 / Math.PI}deg) scale(${pose.scaleX}, ${pose.scaleY})`;
+        : `${position} rotate(${pose.lean * 180 / Math.PI}deg) scale(${pose.scaleX}, ${pose.scaleY})`;
       if (shadow) {
         const height = Math.max(0, -pose.travelY);
         shadow.style.transform = `translate(${x}px, ${groundY}px) scaleX(${Math.max(.5, 1 - height * 2.5)})`;
@@ -89,9 +83,6 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
         verticalRange = Math.min(clearance, horizontalRange * .28);
         liftScale = Math.min(size, profile.slug === "cat" ? clearance / CAT_POUNCE_HEIGHT : clearance * 2);
       }
-      if (!canvas) return;
-      const pixels = Math.max(1, Math.round(size * Math.min(window.devicePixelRatio || 1, 2)));
-      if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
     };
     const animate = (now: number) => {
       frame = 0;
@@ -128,7 +119,7 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
       for (const key of Object.keys(target) as (keyof typeof target)[]) {
         pose[key] += (target[key] - pose[key]) * blend;
       }
-      drawPet?.(pose, Math.abs(pose.travelX - lastX) * horizontalRange / artworkSize,
+      drawFigure(pose, Math.abs(pose.travelX - lastX) * horizontalRange / artworkSize,
         (pose.groundY - lastDepth) * verticalRange / artworkSize, delta, stride);
       draw();
       frame = requestAnimationFrame(animate);
@@ -138,27 +129,11 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
       cancelAnimationFrame(frame);
       lastFrame = 0;
       if (reducedMotion.matches) {
-        setReady(false);
         resetPosition();
       } else if (visible && !document.hidden) {
-        scene?.classList.add("has-animal-motion");
-        setReady(Boolean(renderer));
         draw();
         frame = requestAnimationFrame(animate);
       }
-    };
-    const initialize = () => {
-      if (disposed || !canvas || !rig || !artwork.naturalWidth) return;
-      renderer?.destroy();
-      resize();
-      renderer = createDinosaurRenderer(canvas, artwork, rig, animalMouths[profile.slug]);
-      syncPlayback();
-    };
-    const contextLost = (event: Event) => {
-      event.preventDefault();
-      renderer?.destroy();
-      renderer = null;
-      setReady(false);
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(actor);
@@ -171,12 +146,6 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
     intersectionObserver.observe(actor);
     document.addEventListener("visibilitychange", syncPlayback);
     reducedMotion.addEventListener("change", syncPlayback);
-    canvas?.addEventListener("webglcontextlost", contextLost);
-    canvas?.addEventListener("webglcontextrestored", initialize);
-    if (rig) {
-      artwork.onload = initialize;
-      artwork.src = `/illustrations/${profile.slug}.svg`;
-    }
     syncPlayback();
 
     return () => {
@@ -186,18 +155,13 @@ export default function AnimalIllustration({ name, isActive, playKey, variant, c
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", syncPlayback);
       reducedMotion.removeEventListener("change", syncPlayback);
-      canvas?.removeEventListener("webglcontextlost", contextLost);
-      canvas?.removeEventListener("webglcontextrestored", initialize);
-      artwork.onload = null;
-      renderer?.destroy();
       resetPosition();
     };
-  }, [profile, rig]);
+  }, [profile]);
 
   return (
-    <span ref={actorRef} className={`animal-actor${rig ? " animal-puppet" : ""}${ready ? " is-ready" : ""}`} aria-hidden="true">
+    <span ref={actorRef} className="animal-actor" aria-hidden="true">
       <span className="animal-artwork">{children}</span>
-      {rig && <canvas className="animal-puppet-canvas" ref={canvasRef} />}
     </span>
   );
 }
