@@ -1,0 +1,238 @@
+.zoo-world {
+  background: linear-gradient(light-dark(#8bd9f2, #203564) 0%, light-dark(#c8edec, #63739b) 38%, light-dark(#a9d96b, #528460) 38%);
+}
+.zoo-world .valley-plane {
+  filter: saturate(.83);
+}
+.zoo-world[data-reading] .valley-plane {
+  filter: saturate(.77) brightness(.9);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zoo-world .valley-plane { transition: filter .32s ease; }
+}
+.zoo-world .valley-actor:not(.is-loaded) {
+  visibility: visible;
+  width: min(63vw, 50vh);
+  height: min(63vw, 50vh);
+  left: 50%;
+  top: 51%;
+  transform: translate(-50%, -50%);
+}
+.zoo-figure {
+  position: absolute;
+  display: block;
+  left: var(--art-x, 0);
+  top: var(--art-y, 0);
+  width: var(--art-size, 100%);
+  height: var(--art-size, 100%);
+  pointer-events: none;
+}
+.zoo-figure svg * { pointer-events: visiblePainted; }
+.zoo-world[data-animal="bird"] .valley-actor { transform-origin: center; }
+.zoo-world[data-animal="bird"] .zoo-figure [data-joint="paw"] { display: none; }
+/* During the swim, the canvas draws the rising bubbles instead of the small audio cue. */
+.zoo-world[data-animal="fish"]:not([data-reading]) .zoo-figure [data-joint="splash"] { display: none; }
+.zoo-world[data-animal="bird"] .valley-target {
+  width: 32px;
+  height: 32px;
+  background: radial-gradient(circle, #fff8d3 0 19%, #fff8d323 22%);
+}
+.zoo-world[data-animal="duck"] .zoo-figure { clip-path: inset(-10% -38% 18%); }
+.zoo-world[data-animal="duck"] .zoo-figure svg { transform-origin: 50% 62.5%; }
+.zoo-world[data-animal="duck"] .zoo-figure svg:not([data-diving]) :is([data-joint="front"], [data-joint="back"]) { display: none; }
+/* The bill reaches past the breast while drinking. Clip only at the waterline. */
+.zoo-world[data-animal="goose"] .zoo-figure { clip-path: inset(-15% -32% 18.75%); }
+.zoo-world[data-animal="goose"] .zoo-figure :is([data-joint="front"], [data-joint="back"]),
+.zoo-world:is([data-animal="duck"], [data-animal="goose"]) .valley-shadow { display: none; }
+.zoo-world[data-animal="duck"] .valley-actor:not(.is-loaded) { visibility: hidden; }
+.zoo-world [data-scarf="sky"] { --scarf: #429de0; --scarf-edge: #306eaf; }
+.zoo-world [data-scarf="berry"] { --scarf: #f85f72; --scarf-edge: #bc4055; }
+.zoo-world [data-scarf] [data-joint="scarf"] > g > path:first-child { fill: var(--scarf-edge); }
+.zoo-world [data-scarf] [data-joint="scarf"] > g > path:nth-child(2) { fill: var(--scarf); }
+.zoo-world[data-animal="frog"] .valley-actor { z-index: 1; }
+.zoo-world[data-animal="frog"] .valley-effects { z-index: 1; }
+.zoo-world[data-animal="frog"] .valley-plane:last-child { z-index: 2; }
+.zoo-world .valley-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+}
+.zoo-world .valley-header > div:last-child { justify-self: end; }
+.zoo-themes {
+  display: flex;
+  background: var(--valley-cream);
+  border-radius: 32px;
+  box-shadow: 0 2px 0 var(--valley-tint), 0 5px 14px var(--valley-shade);
+  padding: 4px;
+  pointer-events: auto;
+}
+.zoo-world .zoo-themes button:not(.valley-actor) {
+  flex: 1;
+  min-height: 41px;
+  gap: 6px;
+  padding: 0 clamp(12px, 1.38vw, 22px);
+  font-size: 16px;
+  box-shadow: none;
+}
+.zoo-themes button span { font-size: 18px; line-height: 1; }
+.zoo-world .zoo-themes button[aria-pressed="true"] {
+  color: #604318;
+  background: var(--valley-gold);
+}
+.zoo-world .valley-title a {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--valley-secondary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 10px 5px;
+}
+.zoo-world .valley-choices {
+  min-height: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: minmax(62px, 1fr);
+}
+@media (orientation: portrait) {
+  .zoo-world .valley-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Wide cards have room for the name beside the illustration. */
+@media (orientation: portrait) and (min-width: 560px) and (min-aspect-ratio: 2/3),
+       (orientation: portrait) and (max-height: 720px) {
+  .zoo-world .valley-catalog .valley-choices button:not(.valley-actor) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 3.3em;
+    padding: 1px clamp(3px, 1.2vw, 10px) 1px 2px;
+  }
+}
+.zoo-world .valley-choices svg {
+  min-height: 0;
+  max-height: 100%;
+  /* The feather tips, lamb's ears and frog's toes extend past the viewBox. */
+  padding: 4.5%;
+  overflow: visible;
+}
+@media (max-width: 959px) {
+  .zoo-world .valley-header { grid-template-columns: auto 1fr auto; gap: 8px; }
+  .zoo-world .valley-header > div:last-child span { display: none; }
+  .zoo-world .valley-header > div:last-child button:not(.valley-actor) { padding: 0; width: 44px; min-width: 44px; }
+  .zoo-world .zoo-themes button:not(.valley-actor) { padding: 0 7px; }
+  .zoo-world .zoo-themes { justify-self: center; }
+}
+@media (max-width: 730px) and (max-height: 480px) {
+  .zoo-world .valley-header .valley-index span, .zoo-themes button span { display: none; }
+  .zoo-world .valley-header > div { gap: 5px; }
+  .zoo-world .zoo-themes button:not(.valley-actor) { padding: 0 9px; font-size: 14px; }
+}
+@media (max-width: 730px) and (min-height: 481px), (max-width: 520px) {
+  .zoo-world .valley-header { grid-template-columns: 1fr auto; gap: 9px; --edge: 12px; }
+  .zoo-world .zoo-themes { grid-row: 2; grid-column: 1 / -1; width: min(100%, 438px); padding: 3px; }
+  .zoo-world .zoo-themes button:not(.valley-actor) { min-height: 40px; padding: 0 5px; font-size: 14px; gap: 4px; }
+  .zoo-themes button span { font-size: 16px; }
+  .zoo-world .valley-header .valley-index span { display: inline; }
+  .zoo-world .valley-action { min-width: 100px; }
+}
+@media (max-width: 365px) {
+  .zoo-world .valley-footer .valley-action { min-width: 94px; }
+}
+@media (max-height: 480px) and (min-width: 521px) and (max-width: 580px) {
+  .zoo-world .valley-header { gap: 4px; }
+  .zoo-world .zoo-themes button:not(.valley-actor) { padding-inline: 5px; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 710px) {
+  .zoo-world .valley-action { grid-column: 2 / 4; justify-self: center; }
+}
+
+/* Both pond games are one tap away, including on narrow phones. */
+.zoo-world[data-animal="duck"] .valley-footer {
+  grid-template-areas: "prev action dive call roam next";
+  grid-template-columns: 1fr auto auto auto auto 1fr;
+}
+.zoo-world[data-animal="duck"] .valley-action { grid-area: action; }
+.zoo-world[data-animal="duck"] .duck-dive { grid-area: dive; }
+@media (max-width: 810px) {
+  .zoo-world[data-animal="duck"] .valley-footer :is(.valley-action, .valley-auto) {
+    padding-inline: 9px;
+    min-width: max-content;
+    font-size: 14px;
+    gap: 4px;
+  }
+}
+@media (max-width: 710px) and (min-height: 481px), (max-width: 548px) {
+  .zoo-world[data-animal="duck"] .valley-footer {
+    grid-template-areas: "prev call next" "action dive roam";
+    grid-template-columns: 1fr max-content 1fr;
+    column-gap: 6px;
+  }
+  .zoo-world[data-animal="duck"] .valley-call { grid-column: 1 / -1; }
+  @media (prefers-reduced-motion: reduce) {
+    .zoo-world[data-animal="duck"] .valley-footer {
+      grid-template-areas: "prev next" "action dive";
+      grid-template-columns: 1fr 1fr;
+    }
+    .zoo-world[data-animal="duck"] .valley-call { grid-row: 1; }
+    .zoo-world[data-animal="duck"] .duck-dive { justify-self: start; }
+  }
+}
+@media (max-width: 359px), (max-height: 480px) and (min-width: 549px) and (max-width: 640px) {
+  .zoo-world[data-animal="duck"] .valley-footer :is(.valley-action, .valley-auto) {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .zoo-world[data-animal="duck"] :is(.valley-action, .valley-auto) svg { width: 18px; }
+}
+@media (max-height: 480px) and (min-width: 549px) and (max-width: 640px) {
+  .zoo-world[data-animal="duck"] .valley-footer { column-gap: 5px; }
+  .zoo-world[data-animal="duck"] .valley-call { min-width: 132px; }
+}
+
+.zoo-world .valley-footer .cub-actions {
+  display: flex;
+  padding: 0;
+  border-radius: 26px;
+  background: var(--valley-cream);
+  box-shadow: 0 2px 0 var(--valley-tint), 0 5px 14px var(--valley-shade);
+}
+.zoo-world .cub-actions button:not(.valley-actor) {
+  padding: 0 11px;
+  box-shadow: none;
+  background: transparent;
+  gap: 5px;
+}
+.zoo-world .cub-actions button:last-child:not(.valley-actor) {
+  padding: 0;
+  min-width: 41px;
+  border-radius: 0 25px 25px 0;
+  border-left: 1px solid var(--valley-tint);
+}
+.cub-actions button:last-child svg { transform: rotate(-90deg); }
+.cub-choices {
+  margin: auto;
+  border: none;
+  padding: 0;
+  color: var(--valley-ink);
+  border-radius: 26px;
+  background: var(--valley-cream);
+  width: min(350px, 92vw);
+  max-height: 95dvh;
+  box-shadow: 0 12px 40px var(--valley-shade);
+}
+.cub-choices::backdrop { background: #102c337d; }
+.cub-choices > div { padding: 12px 16px 18px; }
+.cub-options { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+.zoo-world .cub-choices button:not(.valley-actor) { box-shadow: none; background: var(--valley-tint); }
+.zoo-world .cub-options button:not(.valley-actor) {
+  border-radius: 18px;
+  flex-direction: column;
+  padding: 12px 6px;
+  font-size: 16px;
+}
+.cub-options span { font-size: 32px; line-height: 1.2; }
+.zoo-world .cub-options button:not(.valley-actor):hover { background: var(--valley-gold); color: #5a3615; }
+@media (max-width: 660px) {
+  .zoo-world .cub-actions button:not(.valley-actor) { padding: 0 8px; font-size: 14px; min-height: 44px; }
+  .cub-main svg { display: none; }
+}
+@media (max-height: 340px) {
+  .zoo-world .cub-options button:not(.valley-actor) { flex-direction: row; padding: 9px 4px; }
+  .cub-options span { font-size: 24px; }
+}

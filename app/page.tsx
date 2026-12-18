@@ -2,28 +2,39 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import AnimatedLearningScene from "./AnimatedLearningScene";
+import RocketLaunch, { ROCKET_ACTION_MS, ROCKET_COUNTDOWN_MS } from "./RocketLaunch";
+import DinosaurValley from "./valley/DinosaurValley";
+import AnimalZoo from "./zoo/AnimalZoo";
+import { ANIMAL_ACTION_SECONDS, CAT_ACTION_SECONDS, DOG_ACTION_SECONDS } from "./animalMotion";
+import { EXCAVATOR_ACTION_SECONDS } from "./excavatorMotion";
+import { FORKLIFT_ACTION_SECONDS } from "./forkliftMotion";
+import { AIRPLANE_FLIGHT_SECONDS } from "./airplaneFlight";
+import { TRAIN_JOURNEY_SECONDS } from "./trainJourney";
+import { CIRCUIT_LAP_SECONDS, circuitVehicles } from "./VehicleCircuit";
+import { VEHICLE_JOURNEY_SECONDS, vehicleJourneys } from "./VehicleJourney";
+import { FIRE_RESCUE_SECONDS } from "./FireRescueCircuit";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
 type PlayStage = "name" | "sound" | "lesson";
-type MotionKey = "play" | "run" | "jump" | "waddle" | "nod" | "bounce" | "fly" | "flap" | "sniff" | "gallop" | "leap" | "spray" | "roar" | "drive" | "siren" | "chug" | "dig" | "soar" | "zip" | "pedal" | "sail" | "hover" | "roll" | "peel" | "split" | "jiggle" | "sway" | "pop" | "stomp" | "charge" | "graze" | "tail-swing" | "prowl" | "club" | "crest-call" | "sail-stride" | "glide";
+type MotionKey = "play" | "run" | "jump" | "waddle" | "nod" | "bounce" | "fly" | "flap" | "sniff" | "gallop" | "leap" | "spray" | "roar" | "drive" | "siren" | "chug" | "dig" | "soar" | "launch" | "zip" | "pedal" | "sail" | "hover" | "roll" | "peel" | "split" | "jiggle" | "sway" | "pop" | "stomp" | "charge" | "graze" | "tail-swing" | "prowl" | "club" | "crest-call" | "sail-stride" | "glide";
+const LESSON_PREFERENCE_KEY = "little-ears-lesson-audio";
 
 type CardItem = {
   name: string;
   pinyin: string;
   emoji: string;
   sound: string;
+  feature?: string;
   prompt: string;
   audio?: string;
   effect?: string;
   effectDuration?: number;
   effectRepeats?: number;
   effectVolume?: number;
+  effectHint?: string;
   lesson?: string;
-  narration?: {
-    name: string;
-    feature: string;
-    lesson: string;
-  };
+  storyAudio?: string;
+  storyStart?: number; // Seconds into the pause between the spoken title and the story.
   color: string;
   accent: string;
 };
@@ -36,6 +47,7 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
       { name: "小狗", pinyin: "xiǎo gǒu", emoji: "🐶", sound: "汪汪！", prompt: "小狗怎么叫？", audio: "/audio/dog.mp3", effect: "/audio/effects/dog.mp3", effectDuration: 1800, effectRepeats: 2, lesson: "/audio/lessons/dog.mp3", color: "#FFF0BA", accent: "#ED8B3A" },
       { name: "小猫", pinyin: "xiǎo māo", emoji: "🐱", sound: "喵喵！", prompt: "小猫怎么叫？", audio: "/audio/cat.mp3", effect: "/audio/effects/cat.mp3", effectDuration: 1600, effectRepeats: 2, lesson: "/audio/lessons/cat.mp3", color: "#E8DBFF", accent: "#8C6CCF" },
       { name: "小鸭", pinyin: "xiǎo yā", emoji: "🦆", sound: "嘎嘎！", prompt: "小鸭在游泳", audio: "/audio/duck.mp3", effect: "/audio/effects/duck.mp3", effectDuration: 5000, effectRepeats: 1, lesson: "/audio/lessons/duck.mp3", color: "#DDF5FF", accent: "#3BA5C6" },
+      { name: "大白鹅", pinyin: "dà bái é", emoji: "🪿", sound: "昂昂！", prompt: "大白鹅的脖子长长的", audio: "/audio/goose.mp3", effect: "/audio/effects/goose.mp3", lesson: "/audio/lessons/goose.mp3", color: "#D6F5F5", accent: "#F67544" },
       { name: "小牛", pinyin: "xiǎo niú", emoji: "🐮", sound: "哞哞！", prompt: "小牛吃青草", audio: "/audio/cow.mp3", effect: "/audio/effects/cow.mp3", effectDuration: 2800, effectRepeats: 1, lesson: "/audio/lessons/cow.mp3", color: "#E0F4C8", accent: "#62A84A" },
       { name: "小羊", pinyin: "xiǎo yáng", emoji: "🐑", sound: "咩咩！", prompt: "小羊软绵绵", audio: "/audio/sheep.mp3", effect: "/audio/effects/sheep.mp3", effectDuration: 1800, effectRepeats: 2, lesson: "/audio/lessons/sheep.mp3", color: "#FFE1E4", accent: "#D86B78" },
       { name: "小鸟", pinyin: "xiǎo niǎo", emoji: "🐦", sound: "啾啾！", prompt: "小鸟飞上天", audio: "/audio/bird.mp3", effect: "/audio/effects/bird.mp3", effectDuration: 3200, effectRepeats: 1, lesson: "/audio/lessons/bird.mp3", color: "#DDEBFF", accent: "#577FCE" },
@@ -60,10 +72,11 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
     icon: "🛞",
     items: [
       { name: "小汽车", pinyin: "xiǎo qì chē", emoji: "🚗", sound: "嘀嘀！", prompt: "小汽车开走啦", audio: "/audio/car.mp3", effect: "/audio/effects/car.mp3", effectDuration: 1500, effectRepeats: 2, lesson: "/audio/lessons/car.mp3", color: "#FFE0D7", accent: "#E85D45" },
-      { name: "公交车", pinyin: "gōng jiāo chē", emoji: "🚌", sound: "嘟嘟！", prompt: "大家一起坐公交", audio: "/audio/bus.mp3", effect: "/audio/effects/bus.mp3", effectDuration: 2000, effectRepeats: 1, lesson: "/audio/lessons/bus.mp3", color: "#FFF0BA", accent: "#D69024" },
+      { name: "公交车", pinyin: "gōng jiāo chē", emoji: "🚌", sound: "嘟嘟！", prompt: "大家一起坐公交", audio: "/audio/bus.mp3", effect: "/audio/effects/bus.mp3", effectDuration: 2000, effectRepeats: 1, lesson: "/audio/lessons/bus.mp3", color: "#FFF0BA", accent: "#31845B" },
       { name: "消防车", pinyin: "xiāo fáng chē", emoji: "🚒", sound: "呜哇呜哇！", prompt: "消防车去帮忙", audio: "/audio/firetruck.mp3", effect: "/audio/effects/firetruck.mp3", effectDuration: 4800, effectRepeats: 1, lesson: "/audio/lessons/firetruck.mp3", color: "#FFDCDD", accent: "#DC4E50" },
-      { name: "火车", pinyin: "huǒ chē", emoji: "🚂", sound: "呜——呜——！", prompt: "火车钻山洞", audio: "/audio/train.mp3", effect: "/audio/effects/train.mp3", effectDuration: 2200, effectRepeats: 2, lesson: "/audio/lessons/train.mp3", color: "#DDF5FF", accent: "#328EAB" },
+      { name: "火车", pinyin: "huǒ chē", emoji: "🚂", sound: "呜——呜——！", prompt: "小火车出发啦", audio: "/audio/train.mp3", effect: "/audio/effects/train.mp3", effectDuration: 2200, effectRepeats: 2, lesson: "/audio/lessons/train.mp3", color: "#DDF5FF", accent: "#328EAB" },
       { name: "挖掘机", pinyin: "wā jué jī", emoji: "🚜", sound: "轰隆隆！", prompt: "挖掘机挖呀挖", audio: "/audio/excavator.mp3", effect: "/audio/effects/excavator.mp3", effectDuration: 5200, effectRepeats: 1, lesson: "/audio/lessons/excavator.mp3", color: "#F5E2BB", accent: "#B47724" },
+      { name: "叉车", pinyin: "chā chē", emoji: "📦", sound: "嘀，嘀！", prompt: "货叉抬一抬，箱子搬过来", audio: "/audio/forklift.mp3", effect: "/audio/effects/forklift.wav", effectHint: "正在听倒车提示音", effectRepeats: 1, effectVolume: .55, lesson: "/audio/lessons/forklift.mp3", color: "#E4F2E8", accent: "#337F72" },
       { name: "飞机", pinyin: "fēi jī", emoji: "✈️", sound: "嗡嗡！", prompt: "飞机飞上云朵", audio: "/audio/airplane.mp3", effect: "/audio/effects/airplane.mp3", effectDuration: 5500, effectRepeats: 1, lesson: "/audio/lessons/airplane.mp3", color: "#DDEBFF", accent: "#557AC5" },
       { name: "救护车", pinyin: "jiù hù chē", emoji: "🚑", sound: "呜哇呜哇！", prompt: "救护车去医院", audio: "/audio/ambulance.mp3", effect: "/audio/effects/ambulance.mp3", effectDuration: 4800, effectRepeats: 1, effectVolume: 0.46, lesson: "/audio/lessons/ambulance.mp3", color: "#E1F4ED", accent: "#3E9B78" },
       { name: "警车", pinyin: "jǐng chē", emoji: "🚓", sound: "呜哩呜哩！", prompt: "警车赶去帮忙", audio: "/audio/policecar.mp3", effect: "/audio/effects/policecar.mp3", effectDuration: 4500, effectRepeats: 1, effectVolume: 0.46, lesson: "/audio/lessons/policecar.mp3", color: "#DCE9F7", accent: "#3D72A8" },
@@ -71,9 +84,9 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
       { name: "自行车", pinyin: "zì xíng chē", emoji: "🚲", sound: "叮铃铃！", prompt: "小脚踩一踩", audio: "/audio/bicycle.mp3", effect: "/audio/effects/bicycle.mp3", effectDuration: 1700, effectRepeats: 2, lesson: "/audio/lessons/bicycle.mp3", color: "#DDF3E6", accent: "#4A9A69" },
       { name: "轮船", pinyin: "lún chuán", emoji: "🚢", sound: "呜——！", prompt: "轮船水上走", audio: "/audio/ship.mp3", effect: "/audio/effects/ship.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/ship.mp3", color: "#DDF1FA", accent: "#3E8EAD" },
       { name: "直升机", pinyin: "zhí shēng jī", emoji: "🚁", sound: "哒哒哒！", prompt: "旋翼转呀转", audio: "/audio/helicopter.mp3", effect: "/audio/effects/helicopter.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/helicopter.mp3", color: "#F0E6D6", accent: "#9A7145" },
-      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3", effect: "/audio/effects/taxi.mp3", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3", color: "#FFF0B6", accent: "#BD8518" },
-      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3", effect: "/audio/effects/truck.mp3", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3", color: "#DDECF4", accent: "#477D98" },
-      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3", effect: "/audio/effects/rocket.mp3", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3", color: "#E5E6FA", accent: "#676DB1" },
+      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3?v=20261124", effect: "/audio/effects/taxi.mp3?v=20261124", effectHint: "正在听喇叭声", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3?v=20261124", color: "#FFF0B6", accent: "#BD8518" },
+      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3?v=20261124", effect: "/audio/effects/truck.mp3?v=20261124", effectHint: "正在听引擎声", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3?v=20261124", color: "#DDECF4", accent: "#477D98" },
+      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3?v=20261124", effect: "/audio/effects/rocket.mp3?v=20261124", effectHint: "正在听发射声", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3?v=20261124", color: "#E5E6FA", accent: "#676DB1" },
       { name: "滑板", pinyin: "huá bǎn", emoji: "🛹", sound: "咕噜咕噜！", prompt: "站稳才能向前滑", audio: "/audio/skateboard.mp3", effect: "/audio/effects/skateboard.mp3", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/skateboard.mp3", color: "#F2DFD3", accent: "#A96845" },
       { name: "蒸汽火车", pinyin: "zhēng qì huǒ chē", emoji: "🚂", sound: "呜——！", prompt: "烟囱冒出白白的气", audio: "/audio/locomotive.mp3", effect: "/audio/effects/locomotive.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/locomotive.mp3", color: "#E3E4EA", accent: "#626A78" },
       { name: "拖拉机", pinyin: "tuō lā jī", emoji: "🚜", sound: "突突突！", prompt: "田野里的好帮手", audio: "/audio/tractor.mp3", effect: "/audio/effects/tractor.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/tractor.mp3", color: "#E2EEC8", accent: "#6F8E36" },
@@ -107,15 +120,26 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
     label: "恐龙",
     icon: "🦕",
     items: [
-      { name: "霸王龙", pinyin: "bà wáng lóng", emoji: "🦖", sound: "大头短手", prompt: "两条后腿跑得快", narration: { name: "霸王龙", feature: "霸王龙有大大的头和短短的前肢。", lesson: "它用强壮的后腿走路，长尾巴帮助身体保持平衡。" }, color: "#F7DFC3", accent: "#A95F35" },
-      { name: "三角龙", pinyin: "sān jiǎo lóng", emoji: "🦕", sound: "三只尖角", prompt: "头上像戴着大盾牌", narration: { name: "三角龙", feature: "三角龙头上有三只角，脖子后面还有大大的骨盾。", lesson: "它是吃植物的恐龙，用四条腿稳稳地走路。" }, color: "#DDECCB", accent: "#62864E" },
-      { name: "腕龙", pinyin: "wàn lóng", emoji: "🦕", sound: "脖子长长", prompt: "能吃到高高的树叶", narration: { name: "腕龙", feature: "腕龙的脖子长长的，前腿也比后腿高。", lesson: "它会抬起头，吃到高高树梢上的叶子。" }, color: "#E1EFD4", accent: "#5F884F" },
-      { name: "剑龙", pinyin: "jiàn lóng", emoji: "🦕", sound: "背板一排排", prompt: "尾巴还有四根尖刺", narration: { name: "剑龙", feature: "剑龙背上有两排大大的骨板。", lesson: "它吃植物，尾巴上的尖刺可以帮助保护自己。" }, color: "#E6E4F5", accent: "#7469A7" },
-      { name: "迅猛龙", pinyin: "xùn měng lóng", emoji: "🦖", sound: "轻巧又敏捷", prompt: "脚上有弯弯的爪子", narration: { name: "迅猛龙", feature: "迅猛龙身体轻巧，脚上有弯弯的大爪子。", lesson: "真正的迅猛龙没有电影里那么大，大约像一只火鸡。" }, color: "#F3E1C5", accent: "#9A6A37" },
-      { name: "甲龙", pinyin: "jiǎ lóng", emoji: "🦕", sound: "穿着铠甲", prompt: "尾巴像一把大锤", narration: { name: "甲龙", feature: "甲龙背上覆盖着硬硬的骨甲。", lesson: "遇到危险时，它会用像大锤一样的尾巴保护自己。" }, color: "#E0E8CF", accent: "#63794B" },
-      { name: "副栉龙", pinyin: "fù zhì lóng", emoji: "🦕", sound: "头冠长长", prompt: "像一根弯弯的管子", narration: { name: "副栉龙", feature: "副栉龙头上有一根长长的管状头冠。", lesson: "科学家猜想，它可能用头冠发出低低的声音。" }, color: "#F6DFC9", accent: "#B36743" },
-      { name: "棘龙", pinyin: "jí lóng", emoji: "🦖", sound: "背上高高的帆", prompt: "长嘴巴像鳄鱼", narration: { name: "棘龙", feature: "棘龙背上有高高的帆，嘴巴又长又窄。", lesson: "它喜欢在水边活动，会捕捉鱼类。" }, color: "#D8EAE8", accent: "#4E817D" },
-      { name: "无齿翼龙", pinyin: "wú chǐ yì lóng", emoji: "🪽", sound: "翅膀大大", prompt: "乘着风在天空滑翔", narration: { name: "无齿翼龙", feature: "无齿翼龙有大大的翅膀和长长的头冠。", lesson: "它不是恐龙，而是和恐龙生活在同一时代的飞行爬行动物。" }, color: "#DCEBFA", accent: "#557FA9" },
+      { name: "霸王龙", pinyin: "bà wáng lóng", emoji: "🦖", sound: "嗷呜——", feature: "脑袋大大", prompt: "两条后腿跑得快", audio: "/audio/dinosaurs/names/tyrannosaurus-name.wav", effect: "/audio/dinosaurs/calls/tyrannosaurus.wav", storyAudio: "/audio/dinosaurs/tyrannosaurus-story.mp3", storyStart: 1.26, color: "#F7DFC3", accent: "#A95F35" },
+      { name: "三角龙", pinyin: "sān jiǎo lóng", emoji: "🦕", sound: "哼、昂、哼", feature: "三只尖角", prompt: "头上像戴着大盾牌", audio: "/audio/dinosaurs/names/triceratops-name.wav", effect: "/audio/dinosaurs/calls/triceratops.wav", storyAudio: "/audio/dinosaurs/triceratops-story.mp3", storyStart: 1.55, color: "#DDECCB", accent: "#62864E" },
+      { name: "腕龙", pinyin: "wàn lóng", emoji: "🦕", sound: "呜——呜", feature: "脖子长长", prompt: "能吃到高高的树叶", audio: "/audio/dinosaurs/names/brachiosaurus-name.wav", effect: "/audio/dinosaurs/calls/brachiosaurus.wav", storyAudio: "/audio/dinosaurs/brachiosaurus-story.mp3", storyStart: 1.23, color: "#E1EFD4", accent: "#5F884F" },
+      { name: "剑龙", pinyin: "jiàn lóng", emoji: "🦕", sound: "咯咯、咕", feature: "背板一排排", prompt: "尾巴还有四根尖刺", audio: "/audio/dinosaurs/names/stegosaurus-name.wav", effect: "/audio/dinosaurs/calls/stegosaurus.wav", storyAudio: "/audio/dinosaurs/stegosaurus-story.mp3", storyStart: 1.31, color: "#E6E4F5", accent: "#7469A7" },
+      { name: "迅猛龙", pinyin: "xùn měng lóng", emoji: "🦖", sound: "啾啾啾！", feature: "尾巴长长", prompt: "脚上有弯弯的爪子", audio: "/audio/dinosaurs/names/velociraptor-name.wav", effect: "/audio/dinosaurs/calls/velociraptor.wav", storyAudio: "/audio/dinosaurs/velociraptor-story.mp3", storyStart: 1.53, color: "#F3E1C5", accent: "#9A6A37" },
+      { name: "甲龙", pinyin: "jiǎ lóng", emoji: "🦕", sound: "咕噜、哼", feature: "穿着铠甲", prompt: "尾巴像一把大锤", audio: "/audio/dinosaurs/names/ankylosaurus-name.wav", effect: "/audio/dinosaurs/calls/ankylosaurus.wav", storyAudio: "/audio/dinosaurs/ankylosaurus-story.mp3", storyStart: 1.26, color: "#E0E8CF", accent: "#63794B" },
+      { name: "副栉龙", pinyin: "fù zhì lóng", emoji: "🦕", sound: "呜——", feature: "头冠长长", prompt: "像一根弯弯的管子", audio: "/audio/dinosaurs/names/parasaurolophus-name.wav", effect: "/audio/dinosaurs/calls/parasaurolophus.wav", storyAudio: "/audio/dinosaurs/parasaurolophus-story.mp3", storyStart: 1.51, color: "#F6DFC9", accent: "#B36743" },
+      { name: "棘龙", pinyin: "jí lóng", emoji: "🦖", sound: "咕噜、嗷", feature: "背上高高的帆", prompt: "长嘴巴像鳄鱼", audio: "/audio/dinosaurs/names/spinosaurus-name.wav", effect: "/audio/dinosaurs/calls/spinosaurus.wav", storyAudio: "/audio/dinosaurs/spinosaurus-story.mp3", storyStart: 1.31, color: "#D8EAE8", accent: "#4E817D" },
+      { name: "无齿翼龙", pinyin: "wú chǐ yì lóng", emoji: "🪽", sound: "咿呀、咿呀", feature: "翅膀大大", prompt: "乘着风在天空滑翔", audio: "/audio/dinosaurs/names/pteranodon-name.wav", effect: "/audio/dinosaurs/calls/pteranodon.wav", storyAudio: "/audio/dinosaurs/pteranodon-story.mp3", storyStart: 1.65, color: "#DCEBFA", accent: "#557FA9" },
+      { name: "雷龙", pinyin: "léi lóng", emoji: "🦕", sound: "轰隆、隆", feature: "身体壮壮", prompt: "尾巴像长长的鞭子", audio: "/audio/dinosaurs/names/brontosaurus-name.wav", effect: "/audio/dinosaurs/calls/brontosaurus.wav", storyAudio: "/audio/dinosaurs/brontosaurus-story.mp3", storyStart: 1.4, color: "#E3E9CF", accent: "#718044" },
+      { name: "梁龙", pinyin: "liáng lóng", emoji: "🦕", sound: "呜、呜——", feature: "身体长长", prompt: "尾巴又细又长", audio: "/audio/dinosaurs/names/diplodocus-name.wav", effect: "/audio/dinosaurs/calls/diplodocus.wav", storyAudio: "/audio/dinosaurs/diplodocus-story.mp3", storyStart: 1.38, color: "#D7ECF2", accent: "#4D8395" },
+      { name: "异特龙", pinyin: "yì tè lóng", emoji: "🦖", sound: "嗷、嗷呜", feature: "三根手指", prompt: "用两条后腿走路", audio: "/audio/dinosaurs/names/allosaurus-name.wav", effect: "/audio/dinosaurs/calls/allosaurus.wav", storyAudio: "/audio/dinosaurs/allosaurus-story.mp3", storyStart: 1.58, color: "#F5E0C1", accent: "#A76B32" },
+      { name: "双冠龙", pinyin: "shuāng guān lóng", emoji: "🦖", sound: "咿咿呀", feature: "头顶双冠", prompt: "两片头冠真醒目", audio: "/audio/dinosaurs/names/dilophosaurus-name.wav", effect: "/audio/dinosaurs/calls/dilophosaurus.wav", storyAudio: "/audio/dinosaurs/dilophosaurus-story.mp3", storyStart: 1.72, color: "#F8DDD0", accent: "#B85E42" },
+      { name: "食肉牛龙", pinyin: "shí ròu niú lóng", emoji: "🦖", sound: "哼、吼吼", feature: "眼上有角", prompt: "前肢小小的", audio: "/audio/dinosaurs/names/carnotaurus-name.wav", effect: "/audio/dinosaurs/calls/carnotaurus.wav", storyAudio: "/audio/dinosaurs/carnotaurus-story.mp3", storyStart: 1.93, color: "#F3D4CD", accent: "#A9493D" },
+      { name: "禽龙", pinyin: "qín lóng", emoji: "🦕", sound: "咕、昂——", feature: "拇指尖尖", prompt: "嘴巴像小鸟的喙", audio: "/audio/dinosaurs/names/iguanodon-name.wav", effect: "/audio/dinosaurs/calls/iguanodon.wav", storyAudio: "/audio/dinosaurs/iguanodon-story.mp3", storyStart: 1.43, color: "#DFEACB", accent: "#62824A" },
+      { name: "肿头龙", pinyin: "zhǒng tóu lóng", emoji: "🦕", sound: "咯咯咯、呜", feature: "头顶圆圆", prompt: "头骨又厚又结实", audio: "/audio/dinosaurs/names/pachycephalosaurus-name.wav", effect: "/audio/dinosaurs/calls/pachycephalosaurus.wav", storyAudio: "/audio/dinosaurs/pachycephalosaurus-story.mp3", storyStart: 1.61, color: "#F8E7B9", accent: "#A87B2E" },
+      { name: "镰刀龙", pinyin: "lián dāo lóng", emoji: "🦖", sound: "嘎、咿咿", feature: "爪子长长", prompt: "前爪像弯弯的镰刀", audio: "/audio/dinosaurs/names/therizinosaurus-name.wav", effect: "/audio/dinosaurs/calls/therizinosaurus.wav", storyAudio: "/audio/dinosaurs/therizinosaurus-story.mp3", storyStart: 1.61, color: "#E6DCF2", accent: "#7860A0" },
+      { name: "鸭嘴龙", pinyin: "yā zuǐ lóng", emoji: "🦕", sound: "呱呱、昂", feature: "嘴巴扁扁", prompt: "像鸭嘴一样宽", audio: "/audio/dinosaurs/names/hadrosaurus-name.wav", effect: "/audio/dinosaurs/calls/hadrosaurus.wav", storyAudio: "/audio/dinosaurs/hadrosaurus-story.mp3", storyStart: 1.64, color: "#D7ECE5", accent: "#4C8573" },
+      { name: "恐爪龙", pinyin: "kǒng zhǎo lóng", emoji: "🦖", sound: "咕啾、啾", feature: "脚爪弯弯", prompt: "后脚有大镰刀爪", audio: "/audio/dinosaurs/names/deinonychus-name.wav", effect: "/audio/dinosaurs/calls/deinonychus.wav", storyAudio: "/audio/dinosaurs/deinonychus-story.mp3", storyStart: 1.61, color: "#DCE4F4", accent: "#536FA2" },
+      { name: "阿根廷龙", pinyin: "ā gēn tíng lóng", emoji: "🦕", sound: "呜隆——", feature: "身体巨大", prompt: "四条腿像大柱子", audio: "/audio/dinosaurs/names/argentinosaurus-name.wav", effect: "/audio/dinosaurs/calls/argentinosaurus.wav", storyAudio: "/audio/dinosaurs/argentinosaurus-story.mp3", storyStart: 1.82, color: "#E1E5EA", accent: "#687586" },
     ],
   },
 };
@@ -124,6 +148,7 @@ const motionByName: Record<string, MotionKey> = {
   小狗: "play",
   小猫: "jump",
   小鸭: "waddle",
+  大白鹅: "waddle",
   小牛: "nod",
   小羊: "bounce",
   小鸟: "fly",
@@ -146,6 +171,7 @@ const motionByName: Record<string, MotionKey> = {
   消防车: "spray",
   火车: "chug",
   挖掘机: "dig",
+  叉车: "drive",
   飞机: "soar",
   救护车: "siren",
   警车: "siren",
@@ -155,7 +181,7 @@ const motionByName: Record<string, MotionKey> = {
   直升机: "hover",
   出租车: "drive",
   货车: "drive",
-  火箭: "soar",
+  火箭: "launch",
   滑板: "zip",
   蒸汽火车: "chug",
   拖拉机: "drive",
@@ -186,47 +212,79 @@ const motionByName: Record<string, MotionKey> = {
   副栉龙: "crest-call",
   棘龙: "sail-stride",
   无齿翼龙: "glide",
+  雷龙: "graze",
+  梁龙: "tail-swing",
+  异特龙: "prowl",
+  双冠龙: "prowl",
+  食肉牛龙: "charge",
+  禽龙: "graze",
+  肿头龙: "charge",
+  镰刀龙: "tail-swing",
+  鸭嘴龙: "graze",
+  恐爪龙: "prowl",
+  阿根廷龙: "stomp",
 };
 
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
   const [index, setIndex] = useState(0);
   const [speakerOn, setSpeakerOn] = useState(true);
+  const [lessonOn, setLessonOn] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [rocketIgnitionAt, setRocketIgnitionAt] = useState<number | null>(null);
   const [motionCycle, setMotionCycle] = useState(0);
   const [playStage, setPlayStage] = useState<PlayStage | null>(null);
   const [showHint, setShowHint] = useState(true);
+  const lastCard = useRef({ category, index });
   const pointerStart = useRef<number | null>(null);
   const didSwipe = useRef(false);
   const speakingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const motionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ignitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioPlayer = useRef<HTMLAudioElement | null>(null);
-  const speechResolve = useRef<(() => void) | null>(null);
+  const audioResolve = useRef<(() => void) | null>(null);
   const playbackSession = useRef(0);
 
   const items = categories[category].items;
   const item = items[index];
-  const usesFeatureTeaching = category === "fruits" || category === "dinosaurs";
+  const isDinosaur = category === "dinosaurs";
+  const motionActive = isAnimating;
+  const soundLabel = category === "fruits" ? "特征" : "声音";
+  const soundStageHint = category === "fruits" ? "正在认识外形特征" : (item.effectHint ?? "正在听真实声音");
+  const listeningLabel = lessonOn ? "完整教学" : `名称和${soundLabel}`;
+  const tapHint = lessonOn ? "点一点，看动画、听讲解" : `点一点，听名字和${soundLabel}`;
   const motion = motionByName[item.name] ?? "bounce";
+
+  useEffect(() => {
+    let savedLessonOn = false;
+    try {
+      savedLessonOn = window.localStorage.getItem(LESSON_PREFERENCE_KEY) === "on";
+    } catch {
+      // Storage may be unavailable in privacy-restricted browsers; keep the safe default.
+    }
+    const preferenceTimer = window.setTimeout(() => setLessonOn(savedLessonOn), 0);
+    return () => window.clearTimeout(preferenceTimer);
+  }, []);
 
   useEffect(() => {
     return () => {
       if (speakingTimer.current) clearTimeout(speakingTimer.current);
       if (motionTimer.current) clearTimeout(motionTimer.current);
+      if (ignitionTimer.current) clearTimeout(ignitionTimer.current);
       playbackSession.current += 1;
       audioPlayer.current?.pause();
-      window.speechSynthesis?.cancel();
-      speechResolve.current?.();
+      audioResolve.current?.();
     };
   }, []);
 
   const cancelPlayback = () => {
     playbackSession.current += 1;
     audioPlayer.current?.pause();
-    window.speechSynthesis?.cancel();
-    speechResolve.current?.();
+    audioResolve.current?.();
     if (speakingTimer.current) clearTimeout(speakingTimer.current);
+    if (ignitionTimer.current) clearTimeout(ignitionTimer.current);
+    audioPlayer.current = null;
     setIsSpeaking(false);
     setPlayStage(null);
   };
@@ -234,6 +292,20 @@ export default function Home() {
   const stopMotion = () => {
     if (motionTimer.current) clearTimeout(motionTimer.current);
     setIsAnimating(false);
+    setRocketIgnitionAt(null);
+  };
+
+  const toggleLesson = () => {
+    const nextLessonOn = !lessonOn;
+    cancelPlayback();
+    stopMotion();
+    setLessonOn(nextLessonOn);
+    try {
+      window.localStorage.setItem(LESSON_PREFERENCE_KEY, nextLessonOn ? "on" : "off");
+    } catch {
+      // The switch still works for this visit when storage is unavailable.
+    }
+    window.navigator.vibrate?.(18);
   };
 
   const triggerMotion = () => {
@@ -242,7 +314,18 @@ export default function Home() {
     setIsAnimating(true);
     setShowHint(false);
     window.navigator.vibrate?.(28);
-    motionTimer.current = setTimeout(() => setIsAnimating(false), 3600);
+    const motionDuration = item.name === "小狗" ? DOG_ACTION_SECONDS * 1000
+      : item.name === "小猫" ? CAT_ACTION_SECONDS * 1000
+      : category === "animals" ? ANIMAL_ACTION_SECONDS * 1000
+      : item.name === "挖掘机" ? EXCAVATOR_ACTION_SECONDS * 1000
+      : item.name === "叉车" ? FORKLIFT_ACTION_SECONDS * 1000
+      : circuitVehicles[item.name] ? CIRCUIT_LAP_SECONDS * 1000
+      : vehicleJourneys[item.name] ? VEHICLE_JOURNEY_SECONDS * 1000
+      : item.name === "消防车" ? FIRE_RESCUE_SECONDS * 1000
+      : item.name === "飞机" ? AIRPLANE_FLIGHT_SECONDS * 1000
+      : motion === "launch" ? ROCKET_ACTION_MS
+      : item.name === "火车" || item.name === "蒸汽火车" ? TRAIN_JOURNEY_SECONDS * 1000 : 3600;
+    motionTimer.current = setTimeout(() => setIsAnimating(false), motionDuration + 250);
   };
 
   const changeCard = (direction: number) => {
@@ -252,27 +335,34 @@ export default function Home() {
     window.navigator.vibrate?.(18);
   };
 
-  const playClip = (src: string, volume: number, session: number, maxDuration?: number) => (
+  const playClip = (src: string, volume: number, session: number, maxDuration?: number, start = 0) => (
     new Promise<void>((resolve) => {
-      if (session !== playbackSession.current) {
+      if (!src || session !== playbackSession.current) {
         resolve();
         return;
       }
 
-      const audio = new Audio(src);
+      // Reuse the player unlocked by the tap for the following clips on mobile.
+      const audio = audioPlayer.current ?? new Audio();
       let finished = false;
       const finishClip = () => {
         if (finished) return;
         finished = true;
         if (speakingTimer.current) clearTimeout(speakingTimer.current);
+        audio.onended = null;
+        audio.onerror = null;
+        if (audioResolve.current === finishClip) audioResolve.current = null;
         resolve();
       };
 
       audio.preload = "auto";
+      audio.src = src;
+      if (start > 0) audio.currentTime = start;
       audio.volume = volume;
       audio.onended = finishClip;
       audio.onerror = finishClip;
       audioPlayer.current = audio;
+      audioResolve.current = finishClip;
       if (maxDuration) {
         speakingTimer.current = setTimeout(() => {
           audio.pause();
@@ -283,76 +373,53 @@ export default function Home() {
     })
   );
 
-  const speakText = (text: string, session: number) => (
-    new Promise<void>((resolve) => {
-      if (session !== playbackSession.current || !("speechSynthesis" in window)) {
-        resolve();
-        return;
+  const playSoundAndLesson = async (session: number) => {
+    if (session !== playbackSession.current) return;
+    setIsSpeaking(true);
+    setPlayStage("sound");
+    const repeats = item.effectRepeats ?? (item.effect ? 1 : 0);
+    for (let repeat = 0; repeat < repeats; repeat += 1) {
+      await playClip(item.effect ?? "", item.effectVolume ?? (isDinosaur ? 0.94 : 0.55), session, item.effectDuration);
+      if (session !== playbackSession.current) return;
+    }
+
+    if (lessonOn) {
+      setPlayStage("lesson");
+      if (item.storyAudio) {
+        await playClip(item.storyAudio, 0.94, session, undefined, item.storyStart);
+      } else {
+        await playClip(item.lesson ?? "", 0.88, session);
       }
+      if (session !== playbackSession.current) return;
+    }
+    audioPlayer.current = null;
+    setIsSpeaking(false);
+    setPlayStage(null);
+  };
 
-      let finished = false;
-      const finishSpeech = () => {
-        if (finished) return;
-        finished = true;
-        speechResolve.current = null;
-        if (speakingTimer.current) clearTimeout(speakingTimer.current);
-        resolve();
-      };
-      const utterance = new SpeechSynthesisUtterance(text);
-      const chineseVoices = window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("zh"));
-      utterance.voice = chineseVoices.find((voice) => /xiaoxiao|xiaoyi|tingting|huihui|meijia|sinji/i.test(voice.name)) ?? chineseVoices[0] ?? null;
-      utterance.lang = "zh-CN";
-      utterance.rate = 0.82;
-      utterance.pitch = 1.12;
-      utterance.volume = 0.88;
-      utterance.onend = finishSpeech;
-      utterance.onerror = finishSpeech;
-      speechResolve.current = finishSpeech;
-      speakingTimer.current = setTimeout(finishSpeech, Math.max(5000, text.length * 700));
-      window.speechSynthesis.speak(utterance);
-    })
-  );
-
-  const playAudio = async () => {
+  const playAudio = async (ignitionAt: number | null) => {
     if (!speakerOn || typeof window === "undefined") return;
     cancelPlayback();
     const session = playbackSession.current;
     setIsSpeaking(true);
 
-    if (item.narration) {
-      setPlayStage("name");
-      await speakText(item.narration.name, session);
-      if (session !== playbackSession.current) return;
-      setPlayStage("sound");
-      await speakText(item.narration.feature, session);
-      if (session !== playbackSession.current) return;
-      setPlayStage("lesson");
-      await speakText(item.narration.lesson, session);
-      if (session !== playbackSession.current) return;
+    setPlayStage("name");
+    const nameLimit = ignitionAt === null ? undefined : Math.max(1, ignitionAt - window.performance.now());
+    await playClip(item.audio ?? "", isDinosaur ? 0.94 : 0.9, session, nameLimit);
+    if (session !== playbackSession.current) return;
+
+    const remaining = ignitionAt === null ? 0 : ignitionAt - window.performance.now();
+    if (remaining > 0) {
       setIsSpeaking(false);
       setPlayStage(null);
-      return;
+      ignitionTimer.current = setTimeout(() => { void playSoundAndLesson(session); }, remaining);
+    } else {
+      await playSoundAndLesson(session);
     }
-
-    setPlayStage("name");
-    await playClip(item.audio ?? "", 0.9, session);
-    if (session !== playbackSession.current) return;
-
-    setPlayStage("sound");
-    for (let repeat = 0; repeat < (item.effectRepeats ?? 0); repeat += 1) {
-      await playClip(item.effect ?? "", item.effectVolume ?? 0.55, session, item.effectDuration);
-      if (session !== playbackSession.current) return;
-    }
-
-    setPlayStage("lesson");
-    await playClip(item.lesson ?? "", 0.88, session);
-    if (session !== playbackSession.current) return;
-
-    setIsSpeaking(false);
-    setPlayStage(null);
   };
 
   const selectCategory = (nextCategory: CategoryKey) => {
+    if (nextCategory === "dinosaurs") lastCard.current = { category, index };
     cancelPlayback();
     stopMotion();
     setCategory(nextCategory);
@@ -381,9 +448,65 @@ export default function Home() {
       didSwipe.current = false;
       return;
     }
+    const ignitionAt = motion === "launch" ? window.performance.now() + ROCKET_COUNTDOWN_MS : null;
+    setRocketIgnitionAt(ignitionAt);
     triggerMotion();
-    void playAudio();
+    void playAudio(ignitionAt);
   };
+
+  const toggleSpeaker = () => {
+    cancelPlayback();
+    setSpeakerOn((current) => !current);
+  };
+
+  const themeTabs = (
+    <nav className={category === "animals" ? "zoo-themes" : "category-switcher"} aria-label="选择认知主题">
+      {(Object.keys(categories) as CategoryKey[]).map((key) => (
+        <button
+          type="button"
+          key={key}
+          className={category === "animals" ? undefined : category === key ? "category-button active" : "category-button"}
+          aria-pressed={category === key}
+          onClick={() => { if (key !== category) selectCategory(key); }}
+        >
+          <span aria-hidden="true">{categories[key].icon}</span>
+          {categories[key].label}
+        </button>
+      ))}
+    </nav>
+  );
+
+  if (isDinosaur || category === "animals") {
+    const explorer = {
+      items, index, speakerOn, lessonOn, playStage,
+      player: audioPlayer,
+      onPlay: () => { void playAudio(null); },
+      onStop: cancelPlayback,
+      onSelect: (next: number) => changeCard(next - index),
+      onSound: toggleSpeaker,
+      onLesson: toggleLesson,
+    };
+    if (!isDinosaur) return (
+      <AnimalZoo {...explorer} navigation={
+        <>
+          <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
+          <span className="sr-only">{item.name === "大白鹅"
+            ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
+            : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，左右滑动换一只</span>
+          {themeTabs}
+        </>
+      } />
+    );
+    return (
+      <DinosaurValley {...explorer}
+        onExit={() => {
+          cancelPlayback();
+          setCategory(lastCard.current.category);
+          setIndex(lastCard.current.index);
+        }}
+      />
+    );
+  }
 
   const cardStyle = {
     "--card-color": item.color,
@@ -404,62 +527,61 @@ export default function Home() {
           <p>小耳朵</p>
           <h1>点点乐</h1>
         </div>
-        <button
-          className="sound-toggle"
-          type="button"
-          aria-label={speakerOn ? "关闭声音" : "打开声音"}
-          aria-pressed={speakerOn}
-          onClick={() => {
-            cancelPlayback();
-            setSpeakerOn((current) => !current);
-          }}
-        >
-          <span aria-hidden="true">{speakerOn ? "🔊" : "🔇"}</span>
-        </button>
+        <div className="topbar-actions">
+          <button
+            className={lessonOn ? "lesson-toggle active" : "lesson-toggle"}
+            type="button"
+            aria-label={lessonOn ? "关闭小知识讲解" : "打开小知识讲解"}
+            aria-pressed={lessonOn}
+            onClick={toggleLesson}
+          >
+            <span className="lesson-toggle-icon" aria-hidden="true">💡</span>
+            <span className="lesson-toggle-label">讲解</span>
+            <span className="lesson-toggle-state">{lessonOn ? "开" : "关"}</span>
+            <span className="lesson-switch" aria-hidden="true"><i /></span>
+          </button>
+          <button
+            className="sound-toggle"
+            type="button"
+            aria-label={speakerOn ? "关闭声音" : "打开声音"}
+            aria-pressed={speakerOn}
+            onClick={toggleSpeaker}
+          >
+            <span aria-hidden="true">{speakerOn ? "🔊" : "🔇"}</span>
+          </button>
+        </div>
       </header>
 
-      <nav className="category-switcher" aria-label="选择认知主题">
-        {(Object.keys(categories) as CategoryKey[]).map((key) => (
-          <button
-            type="button"
-            key={key}
-            className={category === key ? "category-button active" : "category-button"}
-            aria-pressed={category === key}
-            onClick={() => selectCategory(key)}
-          >
-            <span aria-hidden="true">{categories[key].icon}</span>
-            {categories[key].label}
-          </button>
-        ))}
-      </nav>
+      {themeTabs}
 
       <section className="learning-area" aria-live="polite">
         <button
           type="button"
-          className={`learning-card motion-${motion}${isSpeaking ? " is-speaking" : ""}${isAnimating ? " is-animating" : ""}`}
+          className={`learning-card motion-${motion}${isSpeaking ? " is-speaking" : ""}${motionActive ? " is-animating" : ""}`}
           style={cardStyle}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerCancel={() => { pointerStart.current = null; }}
           onClick={handleCardClick}
-          aria-label={`${item.name}，点一下看动画并听完整教学，左右滑动换卡片`}
+          aria-label={motion === "launch" ? "火箭，点一下开始五秒倒计时并发射，左右滑动换卡片" : `${item.name}，点一下看动画并听${listeningLabel}，左右滑动换卡片`}
         >
           <span className="card-number">{String(index + 1).padStart(2, "0")}</span>
           <span className="scene-cloud cloud-one" aria-hidden="true" />
           <span className="scene-cloud cloud-two" aria-hidden="true" />
           <span className="scene-ground" aria-hidden="true" />
-          <AnimatedLearningScene
+          {motion === "launch" ? <RocketLaunch key={motionCycle} ignitionAt={rocketIgnitionAt} /> : <AnimatedLearningScene
             category={category}
             name={item.name}
             fallbackEmoji={item.emoji}
             motion={motion}
-            isActive={isAnimating}
+            isActive={motionActive}
+            audioPlayer={audioPlayer}
             motionCycle={motionCycle}
             motionVariant={motionCycle % 3}
             playStage={playStage}
-          />
+          />}
           <span className={isSpeaking ? "sound-bubble visible" : "sound-bubble"} aria-hidden="true">
-            {playStage === "name" ? "听名字" : playStage === "lesson" ? "小知识" : item.sound}
+            {playStage === "name" ? "听名字" : playStage === "lesson" ? (item.feature ?? "小知识") : item.sound}
           </span>
           <span className="word-group">
             <strong>{item.name}</strong>
@@ -468,12 +590,12 @@ export default function Home() {
           <span className="tiny-prompt">{item.prompt}</span>
           <span className={showHint ? "tap-hint" : "tap-hint subtle"}>
             <span className={isSpeaking ? "stage-icon" : "tap-icon"} aria-hidden="true">{isSpeaking ? "♪" : "☝️"}</span>
-            {playStage === "name" ? "正在认识名称" : playStage === "sound" ? (usesFeatureTeaching ? "正在认识外形特征" : "正在听真实声音") : playStage === "lesson" ? "正在学小知识" : isAnimating ? "看，小动画动起来啦！" : "点一点，看动画、听讲解"}
+            {playStage === "name" ? "正在认识名称" : playStage === "sound" ? soundStageHint : playStage === "lesson" ? "正在学小知识" : motion === "launch" ? (rocketIgnitionAt === null ? "点一点，发射火箭" : "点一点，重新发射") : motionActive ? "看，小动画动起来啦！" : tapHint}
           </span>
           <span className="lesson-steps" aria-hidden="true">
             <span className={playStage === "name" ? "active" : ""}>① 名称</span>
-            <span className={playStage === "sound" ? "active" : ""}>② {usesFeatureTeaching ? "特征" : "声音"}</span>
-            <span className={playStage === "lesson" ? "active" : ""}>③ 小知识</span>
+            <span className={playStage === "sound" ? "active" : ""}>② {soundLabel}</span>
+            {lessonOn && <span className={playStage === "lesson" ? "active" : ""}>③ 小知识</span>}
           </span>
         </button>
       </section>
@@ -489,7 +611,7 @@ export default function Home() {
         <button className="round-button" type="button" onClick={() => changeCard(1)} aria-label="下一张">›</button>
       </footer>
       <p className="swipe-tip"><span aria-hidden="true">↔</span> 左右滑动换一张</p>
-      <a className="model-credit-link" href="/credits" target="_blank" rel="noreferrer">2D 插画来源与许可</a>
+      <a className="model-credit-link" href="/credits" target="_blank" rel="noreferrer">内容来源与许可说明</a>
     </main>
   );
 }
