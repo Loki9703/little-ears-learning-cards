@@ -2,17 +2,17 @@ import {
   arc,
   clamp,
   crosswalk,
-  endpoint,
+  curve,
+  doorstep,
   horizon,
   landmark,
   mix,
   passenger,
-  project,
   smooth,
   type Layout,
   type Ride,
 } from "./motion";
-import type { Frame } from "./frame";
+import { passengerPath, type Frame } from "./frame";
 import type { Route } from "./routes";
 import { Crate, Cross, Friend, Smile } from "./Parts";
 
@@ -45,24 +45,19 @@ function Celebrate({ x, y, t, hearts = false }: { x: number; y: number; t: numbe
 }
 
 function Passenger({ r, f, route, l }: Scene) {
-  const { x, y, dir, s, exchange, t } = f;
-  const stop = exchange ? r.stop : r.source;
-  if (stop === null || (!exchange && r.aboard)) return null;
-  const progress = exchange ? smooth(((r.aboard ? 1 - t : t) - 0.18) / 0.6) : 0;
-  if (progress >= 0.995) return null;
-  const to = x + dir * s * (route.id === "bus" ? 30 : route.id === "taxi" ? -32 : -10);
-  const waiting = stop ? l.w - 47 : 47;
-  const base = horizon(route, l) + 35;
-  const px = mix(waiting, to, progress),
-    py = mix(base, y - 32 * s, progress) - Math.abs(Math.sin(progress * Math.PI * 2)) * 23;
+  const person = passengerPath(route, l, r, f);
+  if (!person) return null;
+  const { x, y, ground, wait, stop, scale, opacity } = person;
   return (
-    <>
-      <ellipse cx={waiting} cy={base} rx={38} ry={7} opacity={0.22 * (1 - progress)} fill="#32472a" />
-      <g transform={`translate(${px} ${py - 3 * Math.cos(r.clock * 3)}) scale(${mix(0.7, 0.4, progress)})`}>
-        <Friend bear={route.id === "taxi"} hurt={route.id === "ambulance" && stop === 0 && (!r.aboard || t < 0.6)} />
+    <g opacity={opacity}>
+      <ellipse cx={x} cy={ground} rx={46 * scale} ry={9 * scale} opacity=".22" fill="#32472a" />
+      <g transform={`translate(${x} ${y}) scale(${scale})`}>
+        <Friend bear={route.id === "taxi"} hurt={route.id === "ambulance" && stop === 0 && !r.aboard} />
       </g>
-      {exchange && r.aboard && <Celebrate x={waiting} y={base - 70} t={clamp((t - 0.52) * 2)} hearts />}
-    </>
+      {f.exchange && r.aboard && (
+        <Celebrate x={wait.x} y={wait.y - 100 * scale} t={clamp((f.t - 0.62) / 0.38)} hearts />
+      )}
+    </g>
   );
 }
 
@@ -84,77 +79,117 @@ function Spray({ fromX, fromY, toX, toY, t }: { fromX: number; fromY: number; to
   );
 }
 function Relocate({ r, f, route, l }: Scene) {
-  const { x, y, dir, s, t } = f,
-    id = route.id;
+  const { x, y, dir, s, t, pose } = f;
+  const id = route.id;
+  const delivery = r.stop === 1;
+  const delivered = delivery && !pose.loaded && r.aboard;
+  const stored = delivered || (r.completed === 1 && !pose.loaded && !delivery);
+  const waiting = !pose.loaded && !delivery && (r.completed === null || r.stop === 0);
+  const home = landmark(route, l, 0);
+  const destination = landmark(route, l, 1);
+  // Waiting freight stays put until the load is actually on the vehicle.
+  // A completed delivery remains at the destination while the vehicle drives away.
   if (id === "helicopter") {
-    const base = horizon(route, l) + 25;
-    const pickup = project(route, l, endpoint(route, l, 0)).x;
-    const drop = project(route, l, endpoint(route, l, 1)).x;
     const extended = smooth(t / 0.38) * smooth((1 - t) / 0.39);
-    const slack = Math.max(18, Math.min(48, l.bottom - y - 75));
-    const hang = mix(slack, Math.max(18, base - y - 61), extended);
-    const carrying = t ? (r.stop ? t < 0.5 : t > 0.5) : r.aboard;
-    const cx = carrying ? x : (r.stop === 1 && t >= 0.5) || (!t && r.completed === 1) ? drop : pickup;
-    const cy = carrying ? y + hang + 61 : base;
+    const base = delivery ? destination.y : home.y;
+    const hang = mix(42, (base - y) / s - 61, extended);
     return (
       <>
-        {(t > 0 || carrying) && (
-          <g transform={`translate(${x} ${y})`}>
-            <path d={`M0 0V${hang}`} stroke="#394e65" strokeWidth="4" />
+        {(t > 0 || pose.loaded) && (
+          <g transform={`translate(${x} ${y}) scale(${s})`}>
+            <path d={`M0 -6V${hang}`} stroke="#394e65" strokeWidth="4" />
             <path d={`M-29 ${hang + 19}L0 ${hang}L29 ${hang + 19}`} fill="none" stroke="#543f42" strokeWidth="4" />
           </g>
         )}
-        <g transform={`translate(${cx} ${cy})`}>
-          <Crate />
-          <Cross x={0} y={-22} size={0.75} />
-        </g>
+        {[waiting && home, stored && destination, pose.loaded && { x, y: y + (hang + 61) * s }].map(
+          (point, i) =>
+            point && (
+              <g key={i} transform={`translate(${point.x} ${point.y}) scale(${s})`}>
+                <Crate />
+                <Cross x={0} y={-22} size={0.75} />
+              </g>
+            ),
+        )}
       </>
     );
   }
-  if (!t || r.stop === null) return null;
-  const pin = landmark(route, l, r.stop);
-  const itemX = id === "forklift" ? 82 : id === "excavator" ? 87 : id === "bicycle" ? 78 : -43;
-  const itemY = id === "forklift" ? -82 : id === "excavator" ? -31 : id === "bicycle" ? -90 : -76;
-  const a = r.stop ? 1 - smooth((t - 0.38) / 0.48) : smooth((t - 0.12) / 0.46);
-  const destX = x + dir * s * itemX,
-    destY = y + itemY * s;
-  if (id === "bicycle" && r.stop === 1)
+  if (id === "forklift") {
     return (
-      <g>
-        {series.slice(0, 7).map((i) => (
-          <g
-            key={i}
-            transform={`translate(${destX + Math.sin(i * 2 + 5 * t) * 126 * t} ${destY - t * (92 + ((i * 17) % 109))}) rotate(${i * 73})`}
-            opacity={f.pulse}
-          >
-            <ellipse cx="-9" rx="11" ry="15" fill={shades[i % 4]} />
-            <ellipse cx="9" rx="11" ry="15" fill={shades[i % 4]} />
-            <ellipse rx="3" ry="10" fill="#675485" />
+      <>
+        {waiting && (
+          <g transform={`translate(${home.x} ${home.y}) scale(${s})`}>
+            <Crate x={31} y={-13} />
           </g>
-        ))}
+        )}
+        {stored && (
+          <g transform={`translate(${destination.x} ${destination.y}) scale(${s})`}>
+            <Crate x={-35} y={-51} />
+          </g>
+        )}
+      </>
+    );
+  }
+  if (id === "excavator") {
+    const poured = delivery ? smooth((t - 0.5) / 0.22) : stored ? 1 : 0;
+    return (
+      <g transform={`translate(${destination.x - 55 * s} ${destination.y - 125 * s}) scale(${s})`}>
+        <path d="M-51 0Q-2-44 56 0Z" transform={`scale(${poured})`} fill="#d98b3e" />
+        {delivery &&
+          series.map((i) => {
+            const drop = clamp((t - 0.46 - 0.009 * i) / 0.12);
+            return (
+              <circle
+                key={i}
+                cx={Math.sin(i * 3) * 25 * drop}
+                cy={-34 * (1 - drop * drop)}
+                r={7 * arc(drop)}
+                fill={i % 2 ? "#eba344" : "#b3652e"}
+              />
+            );
+          })}
       </g>
     );
+  }
+
+  const flowers = id === "bicycle";
+  const pin = delivery ? destination : home;
+  const a = delivery ? 1 - smooth((t - 0.38) / 0.48) : smooth((t - 0.12) / 0.46);
+  const items = (side: 0 | 1, progress: number) => {
+    const place = side ? destination : home;
+    const ground = doorstep(route, l, side).y;
+    return (flowers ? [61, 77, 93] : [-86, -24]).map((offset, i) => {
+      const dx = flowers ? (i - 1) * 24 : (i ? 33 : -33) * (side ? 1 : -1);
+      const px = mix(place.x + dx * s, x + dir * offset * s, progress);
+      const py = mix(ground - (flowers ? 16 * s : 0), y - (flowers ? 95 : 66) * s, progress) - arc(progress) * 66 * s;
+      return (
+        <g key={i} transform={`translate(${px} ${py}) scale(${s})`}>
+          {flowers ? <use href="#leFlw" color="#fff3a0" /> : <Crate apples />}
+        </g>
+      );
+    });
+  };
   return (
-    <g
-      transform={`translate(${mix(pin.x, destX, a)} ${mix(horizon(route, l) - 58, destY, a) - arc(a) * 52})`}
-      opacity={smooth(t * 10) * smooth((1 - t) * 9)}
-    >
-      {id === "excavator" ? (
-        series.map((i) => (
-          <circle
-            key={i}
-            cx={Math.sin(i) * 21}
-            cy={Math.cos(i * 4) * 12}
-            r={6 + (i % 5)}
-            fill={i % 2 ? "#e29738" : "#b3652e"}
-          />
-        ))
-      ) : id === "bicycle" ? (
-        <use href="#leFlw" color="#ff7e61" />
-      ) : (
-        a < 1 && <Crate apples={id === "truck"} />
-      )}
-    </g>
+    <>
+      {waiting && items(0, a)}
+      {stored && items(1, delivery ? a : 0)}
+      {flowers &&
+        delivery &&
+        t > 0.65 &&
+        series.slice(0, 7).map((i) => {
+          const flight = (t - 0.65) / 0.35;
+          return (
+            <g
+              key={i}
+              opacity={arc(flight)}
+              transform={`translate(${pin.x + Math.sin(i * 2 + 5 * flight) * 104 * flight} ${pin.y - flight * (92 + ((i * 17) % 109))}) rotate(${i * 73})`}
+            >
+              <ellipse cx="-9" rx="11" ry="15" fill={shades[i % 4]} />
+              <ellipse cx="9" rx="11" ry="15" fill={shades[i % 4]} />
+              <ellipse rx="3" ry="10" fill="#675485" />
+            </g>
+          );
+        })}
+    </>
   );
 }
 
@@ -169,11 +204,13 @@ export function StationEffects(props: Scene) {
   if (passenger(id)) return <Passenger {...props} />;
   if (id === "firetruck") {
     const roof = landmark(route, l, 1);
+    const roofY = roof.y - 121 * roof.scale;
     const intensity = r.completed === 1 ? 0 : right ? 1 - smooth((t - 0.18) / 0.59) : 1;
+    const hose = `M${pin.x} ${pin.y - 63 * pin.scale} Q${pin.x - 60 * s} ${y + 43 * s} ${x - 74 * dir * s} ${y - 68 * s}`;
     return (
       <>
         {intensity > 0 && (
-          <g transform={`translate(${roof.x} ${ground - 103}) scale(${intensity})`}>
+          <g transform={`translate(${roof.x} ${roofY}) scale(${intensity * roof.scale})`}>
             {[-1, 1, 0].map((i) => (
               <g
                 key={i}
@@ -186,7 +223,7 @@ export function StationEffects(props: Scene) {
           </g>
         )}
         {intensity === 0 && (
-          <g transform={`translate(${roof.x} ${ground - 115})`}>
+          <g transform={`translate(${roof.x} ${roofY})`}>
             <circle r="19" fill="#299a6c" stroke="#fffae2" strokeWidth="4" />
             <path
               d="M-9 0L-2 8L11-7"
@@ -198,27 +235,40 @@ export function StationEffects(props: Scene) {
             />
           </g>
         )}
-        {!!t && (
-          <Spray
-            fromX={right ? x + 24 * s : pin.x}
-            fromY={right ? y - 137 * s : ground - 94}
-            toX={right ? roof.x : x - 20 * s}
-            toY={right ? ground - 144 : y - 137 * s}
-            t={t}
-          />
-        )}
+        {!!t &&
+          (right ? (
+            <Spray fromX={x + 24 * s} fromY={y - 137 * s} toX={roof.x} toY={roofY - 25 * roof.scale} t={t} />
+          ) : (
+            <g fill="none" strokeLinecap="round" opacity={smooth(t * 8) * smooth((1 - t) * 8)}>
+              <path d={hose} stroke="#354554" strokeWidth={15 * s} />
+              <path d={hose} stroke="#50d8f4" strokeWidth={9 * s} />
+              <path d={hose} stroke="#d6fffe" strokeWidth={5 * s} strokeDasharray="12 15" strokeDashoffset={-t * 450} />
+            </g>
+          ))}
       </>
     );
   }
-  if (id === "tractor")
+  if (id === "tractor") {
+    const start = landmark(route, l, 0).x;
+    const finish = landmark(route, l, 1).x;
+    const plough = x - 126 * s;
+    const soil = (px: number) => l.bottom - 40 * s + curve((px + 126 * s) / l.w) - curve(start / l.w);
     return (
       <>
         {series.map((i) => {
+          const px = mix(start, finish, (i + 0.5) / series.length) - 126 * s;
+          const sown = smooth((plough - px) / (23 * s));
           const growth =
-            r.completed === 1 ? (r.stop === 0 ? 1 - smooth(t * 3) : 1) : right ? smooth(t * 1.8 - 0.064 * (11 - i)) : 0;
-          const size = r.stop === 0 ? smooth(2.4 * t - i / 10) : r.completed === null ? 0 : 1;
+            right && r.phase === "act"
+              ? smooth((px - plough) / (23 * s))
+              : r.completed === 1
+                ? r.stop === 0 && r.phase === "act"
+                  ? 1 - sown
+                  : 1
+                : 0;
+          const size = r.completed !== null ? 1 : r.stop === 0 && r.phase === "act" ? sown : 0;
           return (
-            <g key={i} transform={`translate(${l.w * (0.055 + i * 0.08)} ${l.bottom - 15})`}>
+            <g key={i} transform={`translate(${px} ${soil(px)}) scale(${s})`}>
               <ellipse rx={23 * size} ry="7" fill="#a66a3e" />
               {growth > 0 ? (
                 <g transform={`scale(${growth})`}>
@@ -236,11 +286,10 @@ export function StationEffects(props: Scene) {
             </g>
           );
         })}
-        {t > 0 && right && (
-          <Spray fromX={x - dir * 92 * s} fromY={y - 60 * s} toX={l.w * (1 - t)} toY={l.bottom - 24} t={t} />
-        )}
+        {t > 0 && right && <Spray fromX={x + dir * 92 * s} fromY={y - 60 * s} toX={plough} toY={soil(plough)} t={t} />}
       </>
     );
+  }
   if (["truck", "excavator", "forklift", "bicycle", "helicopter"].includes(id)) return <Relocate {...props} />;
   if (r.phase === "prepare") {
     const count = 3 - Math.floor((3 * r.elapsed) / r.duration);
@@ -270,16 +319,19 @@ export function StationEffects(props: Scene) {
   if (id === "train" && right && !r.reduced) {
     const open = smooth(t * 7) * smooth((1 - t) * 7);
     return (
-      <>
-        {[-1, 1].map((d) => (
-          <g key={d} transform={`translate(${d === 1 ? 0 : l.w} ${y + 14}) scale(${d * s * open} ${s})`}>
-            <path d="M0-182Q83-177 91-39L91 0H0Z" fill="#334955" stroke="#795f54" strokeWidth="10" />
-            <path d="M0-185Q78-177 82-34V0H55V-36Q51-131 0-145" fill="#f4c489" stroke="#b07c58" strokeWidth="6" />
-            <path d="M0-177Q47-210 76-133Q45-162 0-159" fill="#519369" />
-            <path d="M10-162Q68-140 68-15" stroke="#b07c58" strokeWidth="18" strokeDasharray="4 21" fill="none" />
+      <g>
+        <clipPath id="town-tunnel-edge">
+          <rect y="-200" width="145" height="211" />
+        </clipPath>
+        <g transform={`translate(${pin.x} ${pin.y}) scale(${pin.scale})`}>
+          <use href="#town-tunnel" clipPath="url(#town-tunnel-edge)" />
+        </g>
+        {open > 0 && (
+          <g transform={`translate(${85 * s * open} ${pin.y}) scale(${-s * open} ${s})`}>
+            <use href="#town-tunnel" clipPath="url(#town-tunnel-edge)" />
           </g>
-        ))}
-      </>
+        )}
+      </g>
     );
   }
   if (id === "car" && (r.stop === 0 || (r.phase === "rest" && r.completed !== 0))) {
@@ -303,9 +355,9 @@ export function StationEffects(props: Scene) {
           return (
             <circle
               key={i}
-              cx={x + Math.sin(i * 7 + t * 4) * 105}
-              cy={y - 24 - k * 157}
-              r={(17 + (i % 5) * 4) * pulse}
+              cx={x + Math.sin(i * 7 + t * 4) * 110 * s}
+              cy={y - (24 + k * 122) * s}
+              r={(17 + (i % 5) * 4) * pulse * s}
               fill="#a4f2f9"
               opacity=".84"
               stroke="#fffce5"
@@ -325,24 +377,12 @@ export function StationEffects(props: Scene) {
         <Friend />
       </g>
     );
-  if (id === "motorcycle" && !right) {
-    return (
-      <g transform={`translate(${x} ${y + 7})`} opacity={smooth(t * 5) * smooth((1 - t) * 5)}>
-        <path
-          d="M-157 0V-45A157 144 0 0 1 157-45V0H112V-49A112 90 0 0 0-112-49V0Z"
-          fill="#bd9871"
-          stroke="#fae1af"
-          strokeWidth="8"
-        />
-        <ellipse cy="-58" rx="114" ry="58" fill="#263943" opacity={pulse * 0.77} />
-      </g>
-    );
-  }
+  if (id === "motorcycle" && !right) return null;
   if (id === "locomotive" && !right)
-    return <Spray fromX={pin.x} fromY={ground - 78} toX={f.artX - 67 * dir * s} toY={y - 130 * s} t={t} />;
+    return <Spray fromX={pin.x} fromY={pin.y - 78 * pin.scale} toX={f.artX - 67 * dir * s} toY={y - 130 * s} t={t} />;
   if (id === "ship" && !right)
     return (
-      <g transform={`translate(${x - 60 * dir} ${y - 26 + 72 * pulse})`}>
+      <g transform={`translate(${x} ${y}) scale(${dir * s} ${s}) translate(-60 ${-26 + 72 * pulse})`}>
         <path
           d={`M0 ${-72 * pulse}V0M-21 8Q0 43 21 8M-17-10H17`}
           stroke="#354554"

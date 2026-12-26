@@ -18,7 +18,7 @@ export function townLayout(width: number, height: number, header: number, footer
     bottom = footer / scale;
   const span = bottom - top;
   // A 238-unit car occupies at most 23.8% of the road. Limit height on wide screens.
-  const size = Math.min(w / 1000, .88);
+  const size = Math.min(w / 1000, 0.88);
   return { w, h, top, bottom, span, size, scale, compact: width <= height };
 }
 export type Layout = ReturnType<typeof townLayout>;
@@ -29,12 +29,56 @@ export function horizon(route: Route, l: Layout) {
 export function curve(x: number) {
   return 15 * (x * 2 - 1) ** 2;
 }
+export const curb = (route: Route, l: Layout) => horizon(route, l) + Math.min(55, 0.082 * l.span);
+export const doorOffset = (id: Vehicle) => (id === "bus" ? 30 : id === "taxi" ? -31 : -9);
+export function doorstep(route: Route, l: Layout, side: Side) {
+  const pin = landmark(route, l, side);
+  return { x: pin.x, y: curb(route, l) + curve(pin.x / l.w) - 13 * l.size };
+}
+
+// The origin of the train drawing is in the engine, not the middle of the train.
+export function trainGeometry(l: Layout) {
+  const width = l.compact ? 380 : 503;
+  const scale = (l.size * 268) / width;
+  return { width, scale, engine: (width / 2 - 133) * scale };
+}
+
+// The pin is the physical base of the drawn landmark. Parking, signs and touch
+// targets must follow that point even when the playfield changes aspect ratio.
 export function landmark(route: Route, l: Layout, side: Side) {
-  const high = airborne(route) && side && route.id !== "helicopter";
-  return {
-    x: l.w * (side ? 0.826 : 0.174),
-    y: high ? l.top + l.span * 0.19 : horizon(route, l) - (airborne(route) ? 6 : 9),
-  };
+  const { id, surface } = route;
+  const x = l.w * (side ? 0.826 : 0.174);
+  const ground = horizon(route, l);
+  const scale = Math.min(1.3, l.span / 460, l.w / 670);
+  let y = ground + 6;
+  if (surface === "work") {
+    return { x, y: curb(route, l) + 126 * l.size, scale: l.size };
+  }
+  if (surface === "rail") {
+    const rail = project(route, l, { x: 0.5, y: 0 }).y;
+    const train = trainGeometry(l);
+    if (side) {
+      if (id === "locomotive") return { x, y: rail + 67 * l.size, scale: l.size };
+      return { x: l.w - 100 * l.size, y: rail + 5, scale: l.size };
+    }
+    y = rail - (id === "train" ? 118 : 148) * train.scale;
+  } else if (id === "helicopter") {
+    // Leave headroom for both the rotor and the sling above the snow shelf.
+    const raised = clamp(ground + 25 - l.top - 302 * l.size, 0, 121 * l.size);
+    return { x, y: ground + 25 - (side ? 0 : raised), scale: l.size };
+  } else if (id === "rocket" || (id === "airplane" && side)) {
+    const base = project(route, l, { x: x / l.w, y: side ? 0.18 : 0.94 }).y;
+    y = base + (id === "airplane" ? 36 * scale - 54 * l.size : side ? 129 * scale : 0);
+  } else if (id === "car" && side) {
+    return { x, y: curb(route, l) + 124 * l.size + curve(x / l.w), scale: l.size };
+  } else if (id === "policecar" && side) {
+    return { x, y: curb(route, l) + 120 * l.size, scale: l.size };
+  } else if (id === "motorcycle") {
+    return { x, y: curb(route, l) + (side ? 54 : 132) * l.size + curve(x / l.w), scale: l.size };
+  } else if (id === "skateboard") {
+    return { x, y: curb(route, l) + 134 * l.size, scale: l.size };
+  }
+  return { x, y, scale };
 }
 const usesBucket = (id: Vehicle) => id === "excavator" || id === "forklift";
 const stopInset = (l: Layout) => Math.max(0.215, (187 * l.size) / l.w);
@@ -46,14 +90,36 @@ export function crosswalk(route: Route, l: Layout) {
   return { x, half, before: (x + clearance) / l.w, after: (x - clearance) / l.w };
 }
 export function endpoint(route: Route, l: Layout, side: Side): Point {
-  let offset = stopInset(l);
-  if (route.id === "car") offset = side ? Math.min(offset, 1 - crosswalk(route, l).before) : crosswalk(route, l).before;
-  if (usesBucket(route.id) || (route.id === "firetruck" && side)) offset = 0.174 + (152 * l.size) / l.w;
-  if (route.id === "helicopter" || route.id === "rocket" || route.id === "airplane") offset = 0.255;
-  const x = side ? 1 - offset : offset;
-  if (route.id === "helicopter") return { x, y: 0.34 };
-  if (airborne(route)) return { x, y: side ? 0.18 : 0.94 };
-  return { x, y: route.id === "car" && side ? 0.29 : 0.56 };
+  const { id, surface } = route;
+  const pin = landmark(route, l, side);
+  const dir = side ? 1 : -1,
+    s = l.size;
+  // Offsets are measured in vehicle drawing units, positive toward the nose.
+  const park = (offset: number, height: number) => {
+    const x = pin.x - dir * offset * s;
+    return roadPoint(route, l, x, curb(route, l) + curve(x / l.w) + height * s);
+  };
+  if (passenger(id)) return park(doorOffset(id), id === "taxi" ? 141 : 135);
+  if (id === "car") return side ? park(0, 124) : { x: crosswalk(route, l).before, y: 0.56 };
+  if (id === "policecar") return side ? roadPoint(route, l, pin.x - 218 * s, pin.y) : { x: stopInset(l), y: 0.56 };
+  if (id === "firetruck") return park(side ? 184 : 25, 137);
+  if (id === "truck") return park(-22, 129);
+  if (id === "bicycle") return park(77, 141);
+  if (id === "forklift") return roadPoint(route, l, pin.x - dir * (side ? 117 : 113) * s, pin.y);
+  if (id === "excavator") return roadPoint(route, l, pin.x - dir * (side ? 187 : 151) * s, pin.y);
+  if (id === "helicopter") return roadPoint(route, l, pin.x, pin.y - 255 * s);
+  if (airborne(route)) return { x: pin.x / l.w, y: side ? 0.18 : 0.94 };
+  if (surface === "rail") {
+    const train = trainGeometry(l);
+    const intake = id === "train" ? 57.5 : 67;
+    const x = side ? (id === "train" ? pin.x - 134 * s : pin.x) : pin.x + train.engine - intake * train.scale;
+    return roadPoint(route, l, x, pin.y);
+  }
+  if (surface === "sea") return roadPoint(route, l, pin.x, pin.y + (side ? 202 : 122) * s);
+  if (id === "motorcycle") return side ? park(0, 54) : roadPoint(route, l, pin.x, pin.y);
+  if (id === "skateboard") return roadPoint(route, l, pin.x - dir * 45 * s, pin.y - 53 * s);
+  if (id === "tractor") return roadPoint(route, l, pin.x, l.bottom - 42 * s);
+  return { x: pin.x / l.w, y: 0.56 };
 }
 
 // The same normalized coordinates survive rotation and preserve a constant vehicle size.
@@ -61,9 +127,7 @@ export function project(route: Route, l: Layout, p: Point) {
   const x = p.x * l.w;
   if (route.surface === "rail") return { x, y: l.top + 0.826 * l.span };
   const sky = airborne(route);
-  const low = sky
-    ? l.top + (route.id === "rocket" ? 177 : 147) * l.size
-    : horizon(route, l) + Math.min(100, 48 + l.span * 0.053);
+  const low = sky ? l.top + (route.id === "rocket" ? 177 : 147) * l.size : curb(route, l) + 44 * l.size;
   const high = route.id === "helicopter" ? horizon(route, l) - 72 : l.bottom - 26 * l.size;
   return { x, y: mix(low, high, p.y) + (sky || route.surface === "sea" ? 0 : curve(p.x)) };
 }
@@ -106,7 +170,7 @@ export type Ride = {
 };
 export function newRide(route: Route, l: Layout): Ride {
   const pos =
-    route.id === "rocket" || route.id === "airplane"
+    route.id === "rocket" || route.id === "airplane" || route.id === "racecar"
       ? endpoint(route, l, 0)
       : { x: 0.5, y: airborne(route) ? 0.47 : 0.56 };
   if (route.id === "car") pos.x = Math.max(pos.x, crosswalk(route, l).before);
@@ -149,6 +213,14 @@ export function crossingPoint(route: Route, l: Layout, stop: Point, t: number): 
   const road = crosswalk(route, l);
   return { ...stop, x: mix(stop.x, stop.x * l.w < road.x ? road.before : road.after, smooth(3 * t - 2)) };
 }
+export function atStop(route: Route, l: Layout, side: Side, target: Point, t: number): Point {
+  if (route.id === "car" && !side) return crossingPoint(route, l, target, t);
+  if (route.id === "tractor") {
+    const end = endpoint(route, l, side ? 0 : 1);
+    return { x: mix(target.x, end.x, smooth(t)), y: target.y };
+  }
+  return target;
+}
 export function moveProgress(r: Ride) {
   return r.phase === "move" ? clamp(r.elapsed / r.duration) : 0;
 }
@@ -182,6 +254,7 @@ export function depart(r: Ride, route: Route, l: Layout, destination: Side | Poi
     }
   }
   if (passenger(id) && r.aboard && destination === r.source) return;
+  if (freight(id) && r.aboard && destination === 0) return;
   r.manual = manual;
   r.pending = null;
   // Visiting the delivery site first starts a full round trip.
@@ -191,6 +264,14 @@ export function depart(r: Ride, route: Route, l: Layout, destination: Side | Poi
       r.pending = destination;
       destination = pickup;
     }
+  }
+  if (
+    destination === 1 &&
+    (id === "rocket" || id === "airplane" || id === "racecar") &&
+    distance(route, l, r.pos, endpoint(route, l, 0)) > 1
+  ) {
+    r.pending = 1;
+    destination = 0;
   }
   // The crossing belongs to the road as well as the signal button.
   if (id === "car" && destination !== 0 && r.last !== 0) {
@@ -207,6 +288,8 @@ export function depart(r: Ride, route: Route, l: Layout, destination: Side | Poi
   if (id === "car" && r.stop === 0 && fromLeft) r.target = { ...r.target, x: road.after };
   r.elapsed = 0;
   if (r.target.x !== r.pos.x) r.dir = r.target.x < r.pos.x ? -1 : 1;
+  // Reverse the last few inches if the vehicle was already beyond the stop.
+  if (r.stop !== null && (passenger(id) || freight(id) || route.surface === "rail")) r.dir = r.stop ? 1 : -1;
   const launch = route.id === "rocket" && r.stop === 1;
   const lights = route.id === "racecar" && r.stop === 1;
   r.phase = launch || lights ? "prepare" : "move";
@@ -220,7 +303,7 @@ function driveTime(route: Route, r: Ride, l: Layout) {
   return clamp(0.24 + units / (pace * route.speed), 0.19, r.manual ? 3.2 : 5);
 }
 function stopDuration(route: Route, r: Ride) {
-  if (passenger(route.id)) return 1.8;
+  if (passenger(route.id)) return 2.35;
   if (route.id === "car" && r.stop === 0) return r.pending !== null ? 2.25 : 3.3;
   if (route.id === "train" && r.stop === 1) return 3.35;
   if (route.id === "tractor") return 2.75;
@@ -268,7 +351,7 @@ export function advance(r: Ride, route: Route, l: Layout, dt: number, paused: bo
     case "rest":
       if (r.elapsed >= r.duration) {
         // A free excursion between visits keeps the town alive beyond its two landmarks.
-        if (r.last !== null && r.visits % 2 === 0 && route.id !== "rocket") {
+        if (r.last !== null && r.visits % 2 === 0 && !["rocket", "airplane", "racecar"].includes(route.id)) {
           r.last = null;
           depart(r, route, l, { x: 0.39 + Math.random() * 0.22, y: 0.1 + Math.random() * 0.74 }, false);
         } else depart(r, route, l, r.next, false);
@@ -322,7 +405,7 @@ export function advance(r: Ride, route: Route, l: Layout, dt: number, paused: bo
           r.phase = "act";
           r.elapsed = 0;
           if (route.id === "car" && r.stop === 0) r.dir = r.target.x * l.w < crosswalk(route, l).x ? 1 : -1;
-          else if (usesBucket(route.id) || route.id === "firetruck" || route.id === "train") r.dir = r.stop ? 1 : -1;
+          if (route.id === "tractor") r.dir = r.stop ? -1 : 1;
           r.duration = reduced ? 0.48 : stopDuration(route, r);
         }
       }
@@ -332,8 +415,8 @@ export function advance(r: Ride, route: Route, l: Layout, dt: number, paused: bo
       if (route.id === "train" && r.stop === 1 && !reduced) {
         r.wheel += (dt * l.w) / (l.size * r.duration);
       }
-      if (route.id === "car" && r.stop === 0) {
-        const pos = crossingPoint(route, l, r.target, reduced ? 1 : actProgress(r));
+      if (r.stop !== null && (route.id === "car" || route.id === "tractor")) {
+        const pos = atStop(route, l, r.stop, r.target, reduced ? 1 : actProgress(r));
         r.wheel += distance(route, l, r.pos, pos) / l.size;
         r.pos = pos;
       }

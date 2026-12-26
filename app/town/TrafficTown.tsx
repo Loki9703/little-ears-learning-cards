@@ -23,8 +23,9 @@ import {
   actProgress,
   advance,
   airborne,
-  crossingPoint,
+  atStop,
   crosswalk,
+  doorstep,
   passenger,
   type Point,
   depart,
@@ -33,6 +34,7 @@ import {
   newRide,
   project,
   roadPoint,
+  smooth,
   tapVehicle,
   townLayout,
 } from "./motion";
@@ -112,10 +114,9 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
         state.target = endpoint(route, next, dock);
         if (route.id === "car" && dock === 0 && previous.x < 0.5) state.target.x = crosswalk(route, next).after;
         if (state.phase === "rest" || state.phase === "act") {
-          state.pos =
-            route.id === "car" && !dock
-              ? crossingPoint(route, next, state.target, state.phase === "rest" ? 1 : actProgress(state))
-              : state.target;
+          state.pos = atStop(route, next, dock, state.target, state.phase === "rest" ? 1 : actProgress(state));
+        } else if (state.phase === "prepare") {
+          state.pos = state.from = endpoint(route, next, 0);
         }
       } else if (state.phase === "rest" && !state.clock && !state.wheel) {
         state.pos = state.from = state.target = newRide(route, next).pos;
@@ -211,14 +212,18 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
     const dx = event.clientX - start.x,
       dy = event.clientY - start.y;
     if (start.aim) {
-      const box = event.currentTarget.getBoundingClientRect();
-      for (const side of [0, 1] as const) {
-        const pin = landmark(route, l, side);
-        if (
-          Math.abs(event.clientX - box.left - pin.x * l.scale) < Math.max(37, 87 * l.scale) &&
-          Math.abs(event.clientY - box.top - pin.y * l.scale) < Math.max(42, 100 * l.scale)
-        )
-          return command(side);
+      // A drop on the sign works exactly like a drop on the building beneath it.
+      for (const stop of event.currentTarget.querySelectorAll<HTMLButtonElement>(".town-stop")) {
+        for (const part of [stop, stop.querySelector("span")!]) {
+          const rect = part.getBoundingClientRect();
+          if (
+            event.clientX >= rect.left &&
+            event.clientX <= rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.bottom
+          )
+            return command(stop.dataset.command === "0" ? 0 : 1);
+        }
       }
       return command(start.aim);
     }
@@ -243,7 +248,7 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
     "--start-1": startLight(1),
     "--start-2": startLight(2),
     "--start-3": startLight(3),
-    "--barrier": id === "policecar" && r.stop === 1 ? f.pulse : 0,
+    "--barrier": r.completed === 1 ? 1 : r.stop === 1 ? smooth(f.t * 1.4) : 0,
   } as CSSProperties;
   const boat = route.surface === "sea";
   return (
@@ -310,8 +315,9 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
             ? "乘客已上车"
             : nextAction(route, side, r.aboard || side !== r.source)
           : task;
-        const raised = airborne(route) && id !== "helicopter" && side === 1;
-        const fieldY = pin.y - (raised ? 0 : 48);
+        const fieldTop = Math.max(l.top, pin.y - 178 * pin.scale);
+        const fieldBottom = passenger(id) ? doorstep(route, l, side).y + 10 : pin.y + 14 * pin.scale;
+        const fieldY = (fieldTop + fieldBottom) / 2;
         // Keep the sign clear of the windows as a vehicle pulls up. The landmark
         // retains its full hit area even when the sign moves above the roof.
         const offset = id === "car" && !side ? Math.max(80, 55 / l.scale) : 0;
@@ -319,7 +325,17 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
         // Clear the whole jump before takeoff so the sign never trails the rider's face.
         const jumping = id === "skateboard" && r.stop === side;
         const actorTop = jumping ? target.y - (f.height + jumpHeight(side)) * s : y - f.height * s;
-        const labelY = id === "helicopter" ? pin.y - 64 - 20 / l.scale : pin.y;
+        const above =
+          passenger(id) ||
+          route.surface === "work" ||
+          route.surface === "rail" ||
+          (id === "car" && side) ||
+          ["truck", "bicycle", "firetruck", "motorcycle", "skateboard", "policecar"].includes(id);
+        const labelY = above
+          ? Math.max(l.top + 27 / l.scale, fieldTop - 23 / l.scale)
+          : id === "helicopter"
+            ? Math.min(l.bottom - 24 / l.scale, pin.y + 42 * l.size + 20 / l.scale)
+            : pin.y;
         const signY =
           (near || jumping) && actorTop < labelY + 25 / l.scale && y > labelY - 24 / l.scale
             ? Math.max(l.top + 34 / l.scale, actorTop - 27 / l.scale)
@@ -335,7 +351,7 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
             style={{
               left: pin.x * l.scale,
               top: fieldY * l.scale,
-              height: Math.max(88, Math.min(l.span * 0.65, 262) * l.scale),
+              height: (fieldBottom - fieldTop) * l.scale,
             }}
             onClick={(event) => {
               if (!event.detail) command(side);

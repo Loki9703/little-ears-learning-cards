@@ -1,4 +1,18 @@
-import { actProgress, arc, clamp, moveProgress, passenger, project, smooth, type Layout, type Ride } from "./motion";
+import {
+  actProgress,
+  arc,
+  clamp,
+  doorOffset,
+  doorstep,
+  mix,
+  moveProgress,
+  passenger,
+  project,
+  smooth,
+  trainGeometry,
+  type Layout,
+  type Ride,
+} from "./motion";
 import type { Route } from "./routes";
 import type { Pose } from "./Fleet";
 
@@ -17,9 +31,10 @@ export function frame(route: Route, l: Layout, r: Ride) {
   // nose is 133 drawing units from its origin, the tail is 247 or 370 behind it.
   const rail = route.surface === "rail";
   const shortTrain = rail && l.compact;
-  const width = rail ? (shortTrain ? 380 : 503) : id === "rocket" ? 116 : id === "airplane" || id === "helicopter" ? 268 : 238;
+  const train = trainGeometry(l);
+  const width = rail ? train.width : id === "rocket" ? 116 : id === "airplane" || id === "helicopter" ? 268 : 238;
   const dir = r.dir,
-    s = rail ? l.size * (268 / width) : l.size,
+    s = rail ? train.scale : l.size,
     tap = arc(1 - r.flash);
   let tilt = 0,
     lift = 0;
@@ -57,9 +72,13 @@ export function frame(route: Route, l: Layout, r: Ride) {
   const railX = (x + through * l.w) % l.w;
   const y = base - lift * s;
   const exchange = passenger(id) && r.phase === "act" && (r.aboard || r.source === at);
-  const rider = exchange ? (r.aboard ? t < 0.25 : t > 0.76) : passenger(id) && r.aboard;
-  const door = exchange || (id === "train" && at === 0) ? smooth(t * 5) * smooth((1 - t) * 5) : 0;
-  const loaded = r.phase === "act" && t > (at === 0 ? 0.58 : 0.38) ? !at : r.aboard;
+  // Open fully, let the passenger reach the step, then close before driving off.
+  const boarding = exchange ? clamp(((r.aboard ? 1 - t : t) - 0.16) / 0.68) : 0;
+  const rider = exchange ? boarding === 1 : passenger(id) && r.aboard;
+  const door = exchange || (id === "train" && at === 0) ? smooth(t / 0.15) * smooth((1 - t) / 0.15) : 0;
+  const transfer =
+    id === "forklift" ? (at ? 0.55 : 0.25) : id === "excavator" || id === "helicopter" ? 0.5 : at ? 0.38 : 0.58;
+  const loaded = r.phase === "act" && t >= transfer ? !at : r.aboard;
   const pose: Pose = {
     reduced: r.reduced,
     mirrored: dir === -1,
@@ -80,10 +99,27 @@ export function frame(route: Route, l: Layout, r: Ride) {
   const tall = ["bicycle", "motorcycle", "skateboard", "sailboat", "rocket"].includes(id);
   const height = tall ? 176 : id === "racecar" ? 116 : 146;
   const center = through ? railX : x;
-  const artX = rail ? center + (width / 2 - 133) * dir * s : center;
-  return { x: center, artX, through, y, base, s, tilt, dir, pose, t, u, pulse, exchange, height, width };
+  const artX = rail ? center + train.engine * dir : center;
+  return { x: center, artX, through, y, base, s, tilt, dir, pose, t, u, pulse, exchange, boarding, height, width };
 }
 export type Frame = ReturnType<typeof frame>;
+
+// The door faces the viewer. Follow the pavement, round the nearer bumper
+// and take the last step into the doorway. Alighting retraces the same path.
+export function passengerPath(route: Route, l: Layout, r: Ride, f: Frame) {
+  const stop = f.exchange ? r.stop : r.source;
+  if (stop === null || f.pose.rider) return null;
+  const { boarding: p, dir, s } = f;
+  const wait = doorstep(route, l, stop);
+  const edge = f.x + dir * (route.id === "bus" ? 158 : -158) * s;
+  const door = f.x + dir * doorOffset(route.id) * s;
+  const step = smooth((p - 0.84) / 0.16);
+  const x = mix(mix(wait.x, edge, smooth(p / 0.29)), door, smooth((p - 0.52) / 0.35));
+  const ground = mix(wait.y, f.y + 7 * s, smooth((p - 0.21) / 0.4));
+  const stride = r.reduced || route.id === "ambulance" ? 0 : Math.abs(Math.sin(8 * Math.PI * p));
+  const y = ground - s * (3 * stride + 39 * step);
+  return { x, y, ground, wait, stop, scale: s * mix(0.71, 0.36, step), opacity: 1 - smooth((step - 0.68) / 0.32) };
+}
 export function tunnelOpacity(route: Route, r: Ride) {
   if (route.id !== "motorcycle" || r.stop !== 0) return 1;
   const t = actProgress(r);

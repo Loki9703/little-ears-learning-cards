@@ -1,6 +1,17 @@
 import { memo } from "react";
 import { Landmark, Windmill } from "./Landmarks";
-import { airborne, clamp, crosswalk, endpoint, horizon, landmark, project, type Layout } from "./motion";
+import {
+  airborne,
+  crosswalk,
+  curb,
+  doorstep,
+  endpoint,
+  horizon,
+  landmark,
+  passenger,
+  project,
+  type Layout,
+} from "./motion";
 import type { Route } from "./routes";
 
 type Props = { route: Route; l: Layout };
@@ -157,15 +168,20 @@ function Sky({ route, l }: Props) {
 }
 function Ground({ route, l }: Props) {
   const { id, surface } = route;
-  const { w, h, bottom, span } = l,
+  const { w, h, bottom } = l,
     y = horizon(route, l);
   const sand = surface === "work",
     trail = surface === "trail",
     track = surface === "track";
   const vegetation = !(airborne(route) || track || sand || surface === "sea");
-  const road = y + Math.min(55, 0.082 * span);
+  const road = curb(route, l);
+  // On a short screen the bays take up most of the road depth. Break the
+  // lane divider between them instead of painting stripes through both bays.
+  const inset = passenger(id) && bottom - road < 332 * l.size ? w * 0.36 : 0;
+  const mid = (road + bottom) / 2;
+  const bend = 16 * (1 - (2 * inset) / w) ** 2;
   const crossing = id === "car" || id === "policecar" ? crosswalk(route, l) : null;
-  const curb = track ? "url(#town-stripes)" : "#ffe4ad";
+  const edging = track ? "url(#town-stripes)" : "#ffe4ad";
   const rail = project(route, l, { x: 0.5, y: 0.56 }).y;
   if (surface === "sea")
     return (
@@ -309,7 +325,7 @@ function Ground({ route, l }: Props) {
           <path
             d={`M-14 ${road + 16} Q${w / 2} ${road - 16} ${w + 14} ${road + 16}V${bottom + 8}Q${w / 2} ${bottom - 24} -14 ${bottom + 8}Z`}
             fill={sand ? "#f5ca85" : trail ? "#e7b96c" : track ? "#647387" : "var(--town-road)"}
-            stroke={curb}
+            stroke={edging}
             strokeWidth="12"
           />
           {sand || trail ? (
@@ -325,7 +341,7 @@ function Ground({ route, l }: Props) {
             ))
           ) : (
             <path
-              d={`M0 ${(road + bottom) / 2 + 16}Q${w / 2} ${(road + bottom) / 2 - 16} ${w} ${(road + bottom) / 2 + 16}`}
+              d={`M${inset} ${mid + bend}Q${w / 2} ${mid - bend} ${w - inset} ${mid + bend}`}
               fill="none"
               stroke="#fffeea"
               strokeWidth="7"
@@ -347,7 +363,13 @@ function Ground({ route, l }: Props) {
               />
             ))}
           {id === "racecar" && (
-            <rect x={w * 0.76} y={road + 12} width="32" height={bottom - road - 22} fill="url(#town-checker)" />
+            <rect
+              x={landmark(route, l, 1).x - 16}
+              y={road + 12}
+              width="32"
+              height={bottom - road - 22}
+              fill="url(#town-checker)"
+            />
           )}
         </>
       )}
@@ -391,15 +413,33 @@ export const Scenery = memo(function Scenery({ route, l }: Props) {
         ))}
       {([0, 1] as const).map((side) => {
         const pin = landmark(route, l, side);
-        const skyTarget = airborne(route) && pin.y < l.top + l.span * 0.4;
-        const scale = clamp(l.span / 395, 0.8, Math.min(1.38, (l.w / 720) * 1.09));
-        const pad = route.id === "rocket" && !side ? project(route, l, endpoint(route, l, 0)) : null;
-        const base = pad?.y ?? (skyTarget ? pin.y + 91 * scale : y + 6);
+        const skyTarget = airborne(route) && side && route.id !== "helicopter";
+        const stop = project(route, l, endpoint(route, l, side));
+        const path = (doorstep(route, l, side).y - pin.y) / l.size + 11;
         return (
-          <g key={side} transform={`translate(${pad?.x ?? pin.x} ${base}) scale(${scale})`}>
-            {!skyTarget && <ellipse rx="105" ry="12" fill="#315744" opacity=".17" />}
-            <g className={`town-stop-${side}`}>
-              <Landmark route={route} side={side} />
+          <g key={side}>
+            {passenger(route.id) && (
+              <>
+                <g transform={`translate(${pin.x} ${pin.y}) scale(${l.size})`}>
+                  <path d={`M-43 -4H43L65 ${path}H-65Z`} fill="#edb872" stroke="#ffe1a0" strokeWidth="6" />
+                  <path d={`M-47 ${path * 0.36}h94M-55 ${path * 0.72}h110`} stroke="#ffdc9c" strokeWidth="4" />
+                </g>
+                <path
+                  transform={`translate(${stop.x} ${stop.y}) scale(${l.size})`}
+                  d="M-133-13V9H-95M95 9H133V-13M-133-97V-119H-95M95-119H133V-97"
+                  stroke="#ffdc81"
+                  strokeWidth="5"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </>
+            )}
+            <g transform={`translate(${pin.x} ${pin.y}) scale(${pin.scale})`}>
+              {!skyTarget && <ellipse rx="105" ry="12" fill="#315744" opacity=".17" />}
+              <g className={`town-stop-${side}`}>
+                <Landmark route={route} side={side} />
+              </g>
             </g>
           </g>
         );

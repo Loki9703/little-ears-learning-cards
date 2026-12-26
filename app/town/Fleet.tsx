@@ -1,6 +1,6 @@
 import { Bus } from "./Bus";
 import { Crate, Cross, Friend, Helmet, Lamp, Smile, Wheel } from "./Parts";
-import { arc } from "./motion";
+import { arc, smooth } from "./motion";
 import type { Vehicle } from "./routes";
 
 export type Pose = {
@@ -185,11 +185,17 @@ function Heavy({ id, p }: Drawing) {
   );
 }
 
+export function forkLift(p: Pose) {
+  if (p.action && p.side === 0) return 18 * smooth((p.action - 0.25) / 0.52);
+  if (p.action && p.side === 1) return (18 + 20 * smooth(p.action / 0.42)) * (1 - smooth((p.action - 0.61) / 0.36));
+  return 43 * p.tap + (p.loaded ? 18 : 0);
+}
+
 function Work({ id, p }: Drawing) {
   const tractor = id === "tractor",
     fork = id === "forklift";
   const paint = tractor ? "#79bf44" : "url(#leGold)";
-  const lift = fork ? 43 * p.tap + (p.loaded ? 18 : 0) + 50 * arc(p.action) : 0;
+  const lift = fork ? forkLift(p) : 0;
   const scoop = arc(p.action) || 0.55 * p.tap;
   const swivel = !fork && !tractor ? scoop * (p.side === 1 ? 1 : -1) : 0;
   return (
@@ -250,10 +256,12 @@ function Work({ id, p }: Drawing) {
           {[-79, -45, -11, 23].map((x) => (
             <Wheel key={x} x={x} y={-19} r={10} travel={p.travel} />
           ))}
-          <g transform={`translate(${5 + swivel * 9} -63) rotate(${p.side === 1 ? -21 * scoop : 13 * scoop})`}>
+          <g transform={`translate(${5 + swivel * 9} -63) rotate(${p.side === 1 ? -25 * scoop : 13 * scoop})`}>
             <path d="M0 0L43-77L84-50" fill="none" stroke="#cd732b" strokeWidth="23" strokeLinejoin="round" />
             <path d="M0 0L43-77L84-50" fill="none" stroke="#ffbf27" strokeWidth="16" strokeLinejoin="round" />
-            <g transform={`translate(84 -50) rotate(${12 - 14 * scoop + 16 * arc(Math.min(1, p.action * 1.8))})`}>
+            <g
+              transform={`translate(84 -50) rotate(${p.side === 1 ? 12 - 45 * scoop : 12 - 14 * scoop + 16 * arc(Math.min(1, p.action * 1.8))})`}
+            >
               <path d="M0 0L20 65" stroke="#fbb324" strokeWidth="18" strokeLinecap="round" />
               <circle r="7" fill="#4a5353" />
               <g transform={`translate(20 63) rotate(${p.side === 1 ? -80 * scoop : 28 * scoop})`}>

@@ -30,9 +30,8 @@ function FerrisWheel() {
   );
 }
 function Building({ name }: { name: string }) {
-  const shop = name === "水果铺" || name === "蛋糕店" || name === "洗车房";
+  const shop = name === "水果铺" || name === "蛋糕店";
   const barn = name === "谷仓",
-    garage = name === "洗车房",
     hospital = name === "医院";
   const wood = name === "小木屋",
     station = name === "火车站" || name === "车站" || name === "学校";
@@ -81,14 +80,7 @@ function Building({ name }: { name: string }) {
           />
         </>
       )}
-      <rect
-        x={garage ? -55 : -27}
-        y="-69"
-        width={garage ? 110 : 54}
-        height="69"
-        rx="9"
-        fill={garage ? "#315369" : "#318785"}
-      />
+      <rect x="-27" y="-69" width="54" height="69" rx="9" fill="#318785" />
       <path d="M0-68V0" stroke="#226360" strokeWidth="4" />
       {[-65, 65].map((x) => (
         <rect key={x} x={x - 11} y="-61" width="22" height="31" rx="5" fill="#76c8d5" stroke="ivory" strokeWidth="5" />
@@ -104,13 +96,7 @@ function Building({ name }: { name: string }) {
               fill={i % 2 ? "#fff0bc" : roof}
             />
           ))}
-          {garage ? (
-            <g fill="#95ebfe" stroke="white" strokeWidth="2">
-              <circle cx="-23" cy="-104" r="13" />
-              <circle cx="2" cy="-121" r="18" />
-              <circle cx="26" cy="-100" r="11" />
-            </g>
-          ) : name === "水果铺" ? (
+          {name === "水果铺" ? (
             <use href="#leApple" transform="translate(0 -111) scale(.63)" />
           ) : (
             <>
@@ -163,6 +149,20 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
   switch (name) {
     case "红绿灯":
       return <Signal />;
+    case "洗车房":
+      return (
+        <>
+          <rect x="-141" y="-158" width="282" height="160" rx="12" fill="#436982" />
+          <path d="M-139 0V-157H139V0" fill="none" stroke="#ffca65" strokeWidth="28" />
+          <path d="M-139-4V-127M139-4V-127" stroke="#ed674f" strokeWidth="28" strokeDasharray="16 12" />
+          <rect x="-159" y="-182" width="318" height="40" rx="16" fill="#35afbe" stroke="#fffbdf" strokeWidth="6" />
+          <g fill="#95ebfe" stroke="white" strokeWidth="3">
+            <circle cx="-30" cy="-162" r="13" />
+            <circle cy="-174" r="19" />
+            <circle cx="29" cy="-161" r="10" />
+          </g>
+        </>
+      );
     case "游乐园":
       return <FerrisWheel />;
     case "消防栓":
@@ -177,11 +177,11 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
     case "山洞":
     case "隧道":
       return (
-        <>
+        <g id="town-tunnel">
           <path d="M-142 0Q-84-228-12-187Q64-206 139 0" fill="#548878" />
           <path d="M-106 0V-56A106 106 0 0 1 106-56V0" fill="#827765" stroke="#dfbf8c" strokeWidth="10" />
           <path d="M-75 0V-60A75 75 0 0 1 75-60V0" fill="#343848" stroke="#f3d7af" strokeWidth="9" />
-        </>
+        </g>
       );
     case "沙堆":
       return (
@@ -192,7 +192,7 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
       );
     case "翻斗车":
       return (
-        <g>
+        <g transform="scale(-1 1)">
           <path d="M-94-118H-29L-10-64H92V-24H-95Z" fill="#ec6346" />
           <rect x="-83" y="-107" width="40" height="37" fill="#88d5dc" rx="5" />
           <path d="M-16-125H112L91-57H0Z" fill="#ffb330" stroke="#c17b2b" strokeWidth="6" />
@@ -205,8 +205,8 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
       return (
         <>
           <Crate x={-37} />
-          <Crate x={30} />
-          <Crate y={-51} />
+          <Crate x={-37} y={-49} />
+          <path d="M0 -7H63" stroke="#a56a46" strokeWidth="12" strokeLinecap="round" />
         </>
       );
     case "货架":
@@ -254,13 +254,24 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
           <path d="M-82-77H82M-82-33H82" stroke="#f4663f" strokeWidth="24" strokeDasharray="20 20" />
         </>
       );
-    case "山顶":
     case "雪峰":
+      return (
+        <>
+          <path d="M-165 124L-93-66L-39-7L45-5L148 124Z" fill="#658da9" />
+          <path d="M-93-66L-67 32L-31 76L40 124H-166Z" fill="#4e7395" />
+          <path d="M-128 23L-93-66L-43-8H45L84 41L41 27L29 46L-12 14L-62 24L-87-10Z" fill="#effbff" />
+          <ellipse rx="55" ry="9" fill="#d0ecfb" />
+          <path d="M-93-62V-109L-58-97L-93-85" fill="#fa7147" stroke="#a75349" strokeWidth="4" />
+        </>
+      );
+    case "山顶":
       return (
         <>
           <path d="M-137 1L-33-178L-7-187L11-182L130 1" fill="#668aa5" />
           <path d="M-73-109L-30-183Q-9-204 10-184L67-93L16-122L-11-100L-36-134" fill="#effcf9" />
           <path d="M-7-173V-223L42-210L-7-191" fill="#ed6246" stroke="#a75349" strokeWidth="4" />
+          <path d="M-260 96Q-179 0-89 0H160V99H-260Z" fill="#769b72" />
+          <path d="M-260 96Q-179 0-89 0H160" fill="none" stroke="#fce2a2" strokeWidth="12" />
         </>
       );
     case "停机坪":
@@ -352,8 +363,13 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
     case "弧形坡":
       return (
         <g transform={`scale(${side ? 1 : -1} 1)`}>
-          <path d="M-100 0Q45-14 69-112H106V0Z" fill="#749ac1" stroke="#fff0bd" strokeWidth="7" />
-          <path d="M12-4Q68-19 87-77" fill="none" stroke="#ff9179" strokeWidth="11" />
+          <path d="M-213 0Q-167-10-124-53H58V0Z" fill="#749ac1" stroke="#fff0bd" strokeWidth="7" />
+          <path
+            d="M-113-11L-92-36M-70-11L-49-36M-27-11L-6-36M16-11L37-36"
+            fill="none"
+            stroke="#ff9179"
+            strokeWidth="11"
+          />
         </g>
       );
     case "水塔":
