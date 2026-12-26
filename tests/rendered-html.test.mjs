@@ -150,7 +150,8 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   assert.match(page, /little-ears-lesson-audio/);
   assert.match(page, /const \[lessonOn, setLessonOn\] = useState\(false\)/);
   assert.match(page, /getItem\(LESSON_PREFERENCE_KEY\) === "on"/);
-  assert.match(page, /打开小知识讲解/);
+  const controls = await readFile(new URL("../app/valley/ExplorerControls.tsx", import.meta.url), "utf8");
+  assert.match(controls, /打开小知识讲解/);
   assert.match(page, /if \(lessonOn\)/);
   assert.match(page, /<DinosaurValley/);
   const valley = await readFile(new URL("../app/valley/DinosaurValley.tsx", import.meta.url), "utf8");

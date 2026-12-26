@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { WalkingLeg } from "./WalkingLeg";
 import { Eye, Joint, Shade, Smile } from "./Details";
 
 function FrogEye() {
@@ -103,11 +104,14 @@ export function Frog() {
 }
 
 function TurtleLeg({ x, near = false, hind = false }: { x: number; near?: boolean; hind?: boolean }) {
-  return <Joint x={x} y={near ? 94 : 88} part={near === hind ? "back" : "front"} angle={hind ? -14 : 13}>
-    <path fill={near ? "#81C24C" : "#417F49"} stroke="#357043" strokeLinejoin="round" strokeWidth="1.2" d="M-8-5H9Q9 10 7 18Q7 24-3 24Q-17 24-12 17L-8 12Z" />
-    <path fill={near ? "#56943F" : "#336B40"} d="M-8 0H9L8 9Q-4 8-8 14ZM-3 13Q0 11 2 14Q1 17-2 16Z" />
-    <path fill={near ? "#FDF2C0" : "#C0CC88"} d="M-14 22Q-10 14-9 23L-12 24ZM-8 24Q-5 15-3 24L-6 25ZM-2 24Q1 15 3 23Z" />
-  </Joint>;
+  return <WalkingLeg index={(near ? 2 : 0) + (hind ? 0 : 1)} part={near === hind ? "back" : "front"}
+    x={x} y={near ? 94 : 88} length={16} offset={hind ? 4 : -4} upper={9} lower={7} coat={near ? "#81C24C" : "#417F49"}>
+    <g transform={`rotate(${hind ? -14 : 13}) translate(0 -16)`}>
+      <path stroke="#357043" strokeLinejoin="round" strokeWidth="1.2" d="M8 12L7 18Q7 24-3 24Q-17 24-12 17L-8 12" />
+      <path fill={near ? "#56943F" : "#336B40"} d="M-3 13Q0 11 2 14Q1 17-2 16Z" />
+      <path fill={near ? "#FDF2C0" : "#C0CC88"} d="M-14 22Q-10 14-9 23L-12 24ZM-8 24Q-5 15-3 24L-6 25ZM-2 24Q1 15 3 23Z" />
+    </g>
+  </WalkingLeg>;
 }
 
 export function Turtle() {

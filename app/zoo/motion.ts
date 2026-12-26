@@ -1,4 +1,4 @@
-import { animalFootstep, animalPose, animalProfiles, type AnimalSlug } from "../animalMotion";
+import { animalPose, animalProfiles, type AnimalSlug } from "../animalMotion";
 import type { PetPose } from "../petGait";
 import { clamp, sampleTrip, type Journey, type Performance, type Step } from "../valley/motion";
 import type { MonkeyStep } from "./monkey";
@@ -12,26 +12,29 @@ import { gooseActions, isGooseTrip, sampleGooseTrip, type GooseStep } from "./go
 export type Habitat = "meadow" | "pond" | "savanna" | "bamboo" | "aquarium" | "sky" | "garden" | "forest" | "grove";
 type Act = Performance & { habitat: Habitat };
 
+const gait = (span: number, lift: number, bob: number, swing: number, lead?: number) =>
+  ({ span, lift, bob, swing, lead });
+
 export const zooActs: Record<AnimalSlug, Act> = {
-  dog:       { label: "追彩球",   habitat: "meadow",   seconds: 4.2, pace: 1.25, travel: [.17, .79] },
-  cat:       { label: "扑毛线球", habitat: "meadow",   seconds: 4.3, pace: 1.13, travel: [.26, .69] },
+  dog:       { label: "追彩球",   habitat: "meadow",   seconds: 4.2, pace: 1.25, travel: [.17, .79], gait: gait(46, 8, 1.2, .38, .24) },
+  cat:       { label: "扑毛线球", habitat: "meadow",   seconds: 4.3, pace: 1.13, travel: [.26, .69], gait: gait(42, 6.5, .72, .38, .23) },
   duck:      { label: "拍翅戏水", habitat: "pond",     seconds: 4.1, pace: .89, travel: [.11, .86] },
   goose:     { ...gooseActions.spread, habitat: "pond", pace: .84, travel: [.17, .86] },
-  cow:       { label: "低头吃草", habitat: "meadow",   seconds: 4.5, pace: .73 },
-  sheep:     { label: "跳过栅栏", habitat: "meadow",   seconds: 2.2, pace: .92 },
+  cow:       { label: "低头吃草", habitat: "meadow",   seconds: 4.5, pace: .73, gait: gait(33, 5, .9, .34, .22) },
+  sheep:     { label: "跳过栅栏", habitat: "meadow",   seconds: 2.2, pace: .92, gait: gait(34, 6, 1.2, .38, .23) },
   bird:      { label: "展翅俯冲", habitat: "sky",      seconds: 4.6, pace: 1.32, travel: [0, 1] },
-  rooster:   { label: "昂首打鸣", habitat: "meadow",   seconds: 3.7, pace: 1.03 },
-  pig:       { label: "拱出萝卜", habitat: "meadow",   seconds: 4.2, pace: .96 },
-  horse:     { label: "扬蹄飞奔", habitat: "meadow",   seconds: 3.6, pace: 1.42, travel: [.17, .87] },
+  rooster:   { label: "昂首打鸣", habitat: "meadow",   seconds: 3.7, pace: 1.03, gait: gait(29, 7, 1.4, .43) },
+  pig:       { label: "拱出萝卜", habitat: "meadow",   seconds: 4.2, pace: .96, gait: gait(31, 5.4, 1, .36, .22) },
+  horse:     { label: "扬蹄飞奔", habitat: "meadow",   seconds: 3.6, pace: 1.42, travel: [.17, .87], gait: gait(46, 8, 1.55, .4, .22) },
   frog:      { label: "跳上荷叶", habitat: "pond",     seconds: 3.9, pace: 1.03, travel: [.04, .84] },
-  elephant:  { label: "长鼻喷水", habitat: "savanna",  seconds: 4.5, pace: .7 },
-  lion:      { label: "仰头吼叫", habitat: "savanna",  seconds: 3.9, pace: 1.04 },
+  elephant:  { label: "长鼻喷水", habitat: "savanna",  seconds: 4.5, pace: .7, gait: gait(34, 4, .8, .31, .2) },
+  lion:      { label: "仰头吼叫", habitat: "savanna",  seconds: 3.9, pace: 1.04, gait: gait(38, 6.5, 1, .36, .22) },
   rabbit:    { label: "拔萝卜",   habitat: "meadow",   seconds: 4.3, pace: 1.12, travel: [.09, .58] },
-  turtle:    { label: "缩头探脑", habitat: "meadow",   seconds: 4.6, pace: .58 },
+  turtle:    { label: "缩头探脑", habitat: "meadow",   seconds: 4.6, pace: .58, gait: gait(21, 3, .43, .29, .29) },
   fish:      { label: "吐泡泡",   habitat: "aquarium", seconds: 4.3, pace: 1.08, travel: [.03, .87] },
-  monkey:    { label: "爬树摘蕉", habitat: "bamboo",   seconds: 3.8, pace: 1.18 },
-  bear:      { ...cubActions.wave, habitat: "forest", pace: 1.04 },
-  panda:     { ...cubActions.eat, habitat: "grove", pace: .79 },
+  monkey:    { label: "爬树摘蕉", habitat: "bamboo",   seconds: 3.8, pace: 1.18, gait: gait(27, 7, 1.3, .43) },
+  bear:      { ...cubActions.wave, habitat: "forest", pace: 1.04, gait: gait(44, 7, 1.1, .37, .23) },
+  panda:     { ...cubActions.eat, habitat: "grove", pace: .79, gait: gait(35, 5.8, .95, .34, .21) },
   butterfly: { label: "绕花飞舞", habitat: "garden",   seconds: 5.6, pace: .96, travel: [.1, .96], stops: flowerStops.butterfly },
   bee:       { label: "采花蜜",   habitat: "garden",   seconds: 4.6, pace: 1.34, travel: [.04, .57], stops: flowerStops.bee },
 };
@@ -52,10 +55,10 @@ const pulse = (t: number, a: number, b: number, c: number, d: number) =>
 
 // A jump begins and ends with both feet planted. Use elapsed time, not the
 // walking stride, so a long tap produces distinct jumps instead of fast steps.
-export function frogRoute(trip: Journey, progress: number) {
+export function hopRoute(slug: "frog" | "rabbit", trip: Journey, progress: number) {
   const performing = trip.kind === "perform";
-  const count = performing ? 2 : Math.max(1, Math.round(trip.duration / 1.12));
-  const [a, b] = performing ? zooActs.frog.travel! : [0, 1];
+  const count = performing ? 2 : Math.max(1, Math.round(trip.duration / (slug === "frog" ? 1.12 : .7)));
+  const [a, b] = performing ? zooActs[slug].travel! : [0, 1];
   const phase = clamp((progress - a) / (b - a)) * count;
   const index = Math.min(count - 1, Math.floor(phase));
   const cycle = phase - index;
@@ -70,9 +73,9 @@ export function sampleZooTrip(slug: AnimalSlug, journey: Journey, elapsed: numbe
   if (slug === "sheep" && isSheepJump(journey)) return sampleSheepJump(act, journey, elapsed);
   const step = sampleTrip(act, journey, elapsed);
   const p = step.point, t = step.action;
-  if (slug === "frog") {
+  if (slug === "frog" || slug === "rabbit") {
     const { from, to } = journey;
-    const { phase, flight, along } = frogRoute(journey, step.progress);
+    const { phase, flight, along } = hopRoute(slug, journey, step.progress);
     step.phase = phase;
     step.walking = 4 * flight * (1 - flight);
     p.x = from.x + (to.x - from.x) * along;
@@ -115,27 +118,23 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
   const t = step?.action ?? 0;
   const move = step?.walking ?? 0;
   const phase = step?.phase ?? 0;
-  const stride = Math.min(.105, step?.stride ?? 0);
   const wave = Math.sin(phase * tau);
   const envelope = Math.sin(t * Math.PI) ** 2;
   const beats = (n: number) => Math.sin(t * tau * n);
   const open = (n: number) => envelope * (.35 + .65 * beats(n) ** 2);
   const bounce = Math.sin(phase * Math.PI) ** 2 * move;
-  const left = animalFootstep(phase, stride, .048);
-  const right = animalFootstep(phase + .5, stride, .048);
-  const walk = freeFlight(profile) ? 0 : move;
+  if (step?.footfalls) p.footfalls = step.footfalls;
   p.turn = turn;
-  p.heading = (turn * 2 - 1) * (.54 + .44 * move);
+  p.heading = (turn * 2 - 1) * (.54 + .46 * move);
   p.gaze = (turn * 2 - 1) * move;
-  p.feet = left.x * walk;
-  p.footAY = left.y * walk;
-  p.footBX = right.x * walk;
-  p.footBY = right.y * walk;
-  p.tail += wave * .055 * move;
-  p.head += .027 * wave * move;
-  p.travelY = -bounce * (profile.gait === "hop" ? .094 : profile.gait === "crawl" ? .003 : .012);
+  p.feet = p.footAY = p.footBX = p.footBY = 0;
+  p.travelY = 0;
+  if (p.footfalls) {
+    p.tail += .034 * Math.sin(tau * phase - .7) * move;
+    p.head += .012 * Math.sin(2 * tau * phase - .5) * move;
+  }
   if (profile.gait === "flutter") {
-    p.travelY = -.014 * Math.sin(time * 3) - .024 * bounce;
+    p.travelY = -(.014 + .006 * move) * Math.sin(time * 3);
     p.wings *= 1 + move * .7 + envelope * .55;
   }
   switch (slug) {
@@ -158,7 +157,9 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
       p.accent += .15 * p.crouch;
       break;
     case "duck":
-      p.lean = wave * .044 * move + .065 * beats(3) * envelope;
+      p.lean = wave * .023 * move + .065 * beats(3) * envelope;
+      p.tail += .04 * wave * move;
+      p.head += .018 * wave * move;
       p.wings += .21 * beats(6) * envelope;
       p.travelY = -.014 * Math.sin(time * 3.4);
       p.headLift = .032 * envelope;
@@ -202,7 +203,7 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
       break;
     }
     case "sheep":
-      poseSheep(p, step, bounce);
+      poseSheep(p, step);
       break;
     case "bird": {
       const glide = pulse(t, .29, .39, .54, .66);
@@ -216,7 +217,7 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
       break;
     }
     case "rooster":
-      p.headLift = .078 * envelope;
+      p.headLift = .078 * envelope + .009 * move * Math.sin(phase * tau * 2 - .9);
       p.head -= .17 * envelope;
       p.wings += .24 * beats(4) * envelope;
       p.tail += .084 * envelope;
@@ -225,7 +226,7 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
     case "horse":
       p.footAY -= .095 * arc(t, .02, .24);
       p.footBY -= .057 * arc(t, .08, .27);
-      p.lean = .115 * arc(t, 0, .27) + .027 * wave * move;
+      p.lean = .115 * arc(t, 0, .27) + .027 * wave * move * envelope;
       p.travelY -= .048 * bounce * envelope;
       p.tail += .13 * envelope;
       p.head -= .115 * arc(t, .78, 1);
@@ -254,12 +255,17 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
       p.mouth = pulse(t, .15, .32, .59, .69) + arc(t, .71, .91);
       p.tail += .125 * envelope * beats(2);
       break;
-    case "rabbit":
-      if (t) p.travelY = -.136 * arc(t, .11, .33) - .168 * arc(t, .34, .58);
+    case "rabbit": {
+      const cycle = phase % 1;
+      p.crouch = pulse(cycle, 0, .14, .17, .27) + .72 * pulse(cycle, .74, .83, .87, 1);
+      p.stretch = pulse(cycle, .17, .27, .31, .52);
+      p.pawTap = pulse(cycle, .38, .51, .64, .79);
+      p.travelY = -(t > .33 ? .168 : .136) * move;
       p.tail += .126 * beats(4) * envelope;
-      p.headLift = -.066 * arc(t, .55, .8);
+      p.headLift = -.066 * arc(t, .55, .8) - .028 * p.crouch + .009 * p.stretch;
       p.mouth = t > .64 ? beats(6) ** 2 * arc(t, .64, 1) : 0;
       break;
+    }
     case "turtle":
       p.crouch = pulse(t, .05, .32, .53, .82);
       p.headLift = .05 * arc(t, .73, .95);
@@ -279,6 +285,10 @@ export function zooPose(slug: AnimalSlug, time: number, step: Step | DuckStep | 
     }
     case "monkey": {
       const tree = step && "tree" in step ? step.tree : undefined;
+      if (p.footfalls) {
+        p.footAY = -p.footfalls.feet[0].lift / 128;
+        p.footBY = -p.footfalls.feet[1].lift / 128;
+      }
       p.rise = move;
       p.stretch = tree?.grip ?? 0;
       p.accent = phase;

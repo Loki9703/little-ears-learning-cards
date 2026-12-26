@@ -24,7 +24,8 @@ export function posePlay(p: PetPose, step: PlayStep) {
     if (trick === "flag") p.travelY -= .056 * Math.sin(Math.PI * step.phase) ** 2 * step.walking;
     if (trick === "fetch") {
       const watch = blend(step.approach, .08, .54);
-      p.gaze = watch; p.heading = .54 + .46 * watch;
+      p.gaze = watch * step.point.direction;
+      p.heading = (p.turn * 2 - 1) * (.54 + .46 * watch);
     }
     return;
   }

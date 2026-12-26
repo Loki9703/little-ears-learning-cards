@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { lambFrame, lambLegs } from "./lambMotion";
+import { WalkingLeg } from "./WalkingLeg";
 import { Collar, Eye, Eyes, Joint, Scarf, Shade, Smile } from "./Details";
 
 function Hooves({ coat, shade, hoof, top = 81, front = 38, hind = 84 }:
@@ -7,13 +8,11 @@ function Hooves({ coat, shade, hoof, top = 81, front = 38, hind = 84 }:
   const length = 112 - top;
   return <>
     {[front, hind, front + 18, hind + 17].map((x, i) => (
-      <Joint key={i} part={i === 0 || i === 3 ? "back" : "front"} x={x} y={top + (i < 2 ? -4 : 2)}>
-        <path fill={i < 2 ? shade : coat} d={`M-10 0H10L7 ${length}H-7Z`} />
-        <g transform={`translate(0 ${length})`}>
-          <path fill={hoof} d="M-7-5Q0-3 7-5L8 1Q9 6 3 6H-6Q-12 6-10 1Z" />
-          <path fill="none" stroke="#FFFFFF" strokeOpacity=".32" strokeLinecap="round" strokeWidth="1.6" d="M-5 1L-6 3" />
-        </g>
-      </Joint>
+      <WalkingLeg key={i} index={[1, 0, 3, 2][i]} part={i === 0 || i === 3 ? "back" : "front"}
+        x={x} y={top + (i < 2 ? -4 : 2)} length={length} upper={10} lower={6} coat={i < 2 ? shade : coat}>
+        <path fill={hoof} d="M-7-5Q0-3 7-5L8 1Q9 6 3 6H-6Q-12 6-10 1Z" />
+        <path fill="none" stroke="#FFFFFF" strokeOpacity=".32" strokeLinecap="round" strokeWidth="1.6" d="M-5 1L-6 3" />
+      </WalkingLeg>
     ))}
   </>;
 }
@@ -205,16 +204,12 @@ export function Pig() {
 
 function FoalLeg({ x, hind = false, near = false }: { x: number; hind?: boolean; near?: boolean }) {
   const sock = near ? "#FFF2D4" : "#E3C5A3";
-  return <Joint part={near === hind ? "back" : "front"} x={x} y={near ? 75 : 70}>
-    <path fill={near ? "#D48140" : "#A75631"} d={hind
-      ? "M-10-4H8Q10 6 8 12L11 22L7 26L5 40H-4L-1 24Q-2 20-6 17Q-13 10-10-4Z"
-      : "M-8 0H8L5 15Q7 19 4 24L3 39H-6L-6 24Q-8 20-7 16Z"} />
-    <g transform={`translate(${hind ? 1 : -2} 38)`}>
-      <path fill={sock} d="M-4-9Q-1-14 1-10L5-12L4 1H-5Z" />
-      <path fill="#512937" d="M-5-2Q0 0 5-2L6 5Q5 8-10 7Q-11 5-5-2Z" />
-      <path fill="#9A6961" d="M-4 0L-6 4H-4L-2 1Z" />
-    </g>
-  </Joint>;
+  return <WalkingLeg index={(near ? 2 : 0) + (hind ? 0 : 1)} part={near === hind ? "back" : "front"}
+    x={x} y={near ? 75 : 70} length={38} offset={hind ? 1 : -2} upper={hind ? 10 : 8} lower={4} coat={near ? "#D48140" : "#A75631"}>
+    <path fill={sock} d="M-4-9Q-1-14 1-10L5-12L4 1H-5Z" />
+    <path fill="#512937" d="M-5-2Q0 0 5-2L6 5Q5 8-10 7Q-11 5-5-2Z" />
+    <path fill="#9A6961" d="M-4 0L-6 4H-4L-2 1Z" />
+  </WalkingLeg>;
 }
 
 export function Horse() {

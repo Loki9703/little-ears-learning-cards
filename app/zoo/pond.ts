@@ -12,7 +12,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 // can change its size. Leave room for heads, ripples and the bottom controls.
 export function pondArea({ width, height, ceiling, floor }: View) {
   const shore = height * shoreline(width, height);
-  const size = Math.max(1, Math.min(width * .31, (floor - shore) * .54, (floor - ceiling) * .39, 300));
+  const size = Math.max(1, Math.min(width * .19, (floor - shore) * .45, (floor - ceiling) * .32, 240));
   const left = size * .49 + Math.min(12, width * .02);
   const top = Math.max(shore + size * .18, ceiling + size * .91);
   const bottom = Math.max(top + 1, floor - size * .13);
@@ -109,20 +109,29 @@ export function createFlock(view: View, random = Math.random) {
     const ry = Math.min(area.size * .94, (area.bottom - area.top) / 2);
     return { x: center.x + rx * Math.cos(angle), y: center.y + ry * Math.sin(angle) };
   }
+  // Measure the final path after the ducks have made room for one another.
+  function swim(targets: Point[], delta: number) {
+    const from = ducks.map(({ x, y }) => ({ x, y }));
+    ducks.forEach((duck, i) => Object.assign(duck, targets[i]));
+    separate();
+    ducks.forEach((duck, i) => {
+      const travel = distance(duck, from[i]) / area.size;
+      duck.speed = delta ? clamp(travel / delta) : 0;
+      duck.phase += travel * 1.45;
+    });
+  }
   function swimRing(delta: number) {
     const t = ease(clamp(gameTime / 1.65));
     const lap = clamp((gameTime - 1.65) / (seconds.line - 1.65));
     const angle = Math.PI * 2 * (lap - Math.sin(2 * Math.PI * lap) * .08);
-    ducks.forEach((duck, i) => {
+    const targets = ducks.map((duck, i) => {
       const entry = ring[i], end = station(entry.angle + angle);
       const x = entry.start.x + (end.x - entry.start.x) * t;
       const y = entry.start.y + (end.y - entry.start.y) * t;
       if (Math.abs(x - duck.x) > .04) duck.direction = x < duck.x ? -1 : 1;
-      duck.speed = delta ? clamp(Math.hypot(x - duck.x, y - duck.y) / (area.size * delta)) : 0;
-      duck.phase += delta * duck.speed * 1.45;
-      Object.assign(duck, { x, y });
+      return { x, y };
     });
-    separate();
+    swim(targets, delta);
   }
   let gameTime = Infinity, nextGame = 8, diver = -1;
   let tap: Point | null = null;
@@ -225,18 +234,15 @@ export function createFlock(view: View, random = Math.random) {
     if (!paths.length) return;
     elapsed += delta;
     const progress = clamp(elapsed / duration);
-    paths.forEach(({ start, end, length, bend }, i) => {
-      const duck = ducks[i];
+    const targets = paths.map(({ start, end, length, bend }, i) => {
       const delay = (auto ? .09 : .035) * i;
       const t = ease(clamp((progress - delay) / (1 - delay)));
       const curve = Math.sin(t * Math.PI) * bend / Math.max(length, 1);
       const x = start.x + (end.x - start.x) * t - (end.y - start.y) * curve;
       const y = start.y + (end.y - start.y) * t + (end.x - start.x) * curve;
-      Object.assign(duck, area.constrain(x, y));
-      duck.speed = Math.min(1, length / area.size) * Math.sin(Math.PI * t) ** .5;
-      duck.phase += delta * duck.speed * 1.45;
+      return area.constrain(x, y);
     });
-    separate();
+    swim(targets, delta);
     if (progress === 1) {
       rest = auto ? .45 + random() * .7 : 2.7;
       stop();

@@ -18,7 +18,7 @@ const { entrance, performances, planJourney, sampleJourney, project, valleyPose,
 const { default: DinosaurValley } = await vite.ssrLoadModule("/app/valley/DinosaurValley.tsx");
 const slugs = Object.values(dinosaurIllustrationByName);
 const screens = [
-  [320, 568, 72, 400], [390, 844, 76, 682], [667, 375, 64, 300], [1280, 720, 78, 605],
+  [320, 568, 72, 400], [390, 844, 76, 682], [718, 1021, 123, 907], [667, 375, 64, 300], [1280, 720, 78, 605],
 ].map(([width, height, ceiling, floor]) => ({
   width, height, ceiling, floor, bounds: { left: .06, right: .94, top: .11, bottom: .85 },
 }));
@@ -95,7 +95,15 @@ test("the same silhouette fits at entrance, at screen edges and after recall", (
       const entry = project(view, entrance, flying);
       const close = project(view, near, flying);
       assert.equal(entry.size, close.size);
-      assert.ok(entry.bodyWidth > view.width * .43 || entry.bodyHeight > (view.floor - view.ceiling) * .4);
+      if (view.width < view.height) {
+        assert.ok(Math.abs(entry.bodyWidth / view.width - .27) < 1e-6);
+        const left = project(view, { x: 0, depth: .5 }, flying);
+        const right = project(view, { x: 1, depth: .5 }, flying);
+        assert.ok(right.cx - left.cx >= .69 * view.width);
+      } else {
+        const height = entry.bodyHeight / (view.floor - view.ceiling);
+        assert.ok(entry.bodyWidth <= view.width * .27 && height > .32 && height <= .39 + 1e-6);
+      }
       for (const x of [0, .2, .5, .9, 1]) for (const depth of [0, .5, 1]) {
         const box = project(view, { x, depth }, flying);
         assert.equal(box.bodyWidth, entry.bodyWidth);

@@ -1,9 +1,11 @@
 import { petFootstep, petLegs, PET_REST_HEADING, type animalPose } from "./animalMotion";
+import type { Footfalls } from "./valley/footfalls";
 
 export type PetPose = ReturnType<typeof animalPose> & {
   sit?: number; liftPaw?: number; wash?: number; earLift?: number; lickNose?: number;
   grasp?: number; peel?: number; wave?: number;
   lambJump?: number; lambStride?: number;
+  footfalls?: Footfalls;
 };
 export type PetSpecies = "dog" | "cat";
 type Leg = (typeof petLegs)[number];
@@ -102,7 +104,8 @@ const legProportions = {
   },
 };
 
-function petLimb(leg: Leg, view: View, step: Point, bob: number, airborne: number, pose: PetPose, species: PetSpecies) {
+function petLimb(leg: Leg, view: View, step: Point, bob: number, airborne: number, pose: PetPose, species: PetSpecies,
+  foot?: Footfalls["feet"][number]) {
   const { hind, side } = leg;
   const isCat = species === "cat";
   // Shoulders and hips sit inboard of the paws. This leaves room for the
@@ -120,22 +123,35 @@ function petLimb(leg: Leg, view: View, step: Point, bob: number, airborne: numbe
     - (hind ? (isCat ? 8 : 22) : 3) * sit;
   const tap = !hind && side * view.sin < 0 ? pose.pawTap : 0;
   const pounceReach = isCat && !hind ? airborne : 0;
-  const stanceForward = hind ? -27 + 18 * sit : 22 - 5 * tuck;
+  const pawSit = foot && isCat ? (1 - foot.stance) ** 2 * Math.min(1, Math.abs(pose.heading / PET_REST_HEADING)) : sit;
+  const stanceForward = hind ? -27 + 18 * pawSit : 22 - (isCat ? 5 * pawSit : 0);
   const pawLift = (isCat ? 50 : 25) * liftPaw;
   // Above the mouth the kitten sweeps its paw out to the cheek, clear of the nose.
   const pawReach = isCat ? -3 * liftPaw - Math.max(0, pawLift - 43) : 29 * liftPaw;
-  const pawForward = stanceForward - step.x * 128 + (hind ? -5 : 7) * airborne
+  let pawForward = stanceForward - step.x * 128 + (hind ? -5 : 7) * airborne
     + (hind ? -2 : 13) * pose.stretch + 12 * tap + 13 * pounceReach + pawReach;
   // Draw the rear mittens into the kitten's haunches only as it settles.
-  const pawHeight = 3 - step.y * 128 + (hind ? 9 : 5) * airborne + 15 * pounceReach + 8 * tap
-    + pawLift + (hind ? 8 * tuck ** 3 : 0);
+  let pawHeight = 3 - step.y * 128 + (hind ? 9 : 5) * airborne + 15 * pounceReach + 8 * tap
+    + pawLift + (hind && isCat ? 8 * pawSit ** 3 : 0);
+  let pawLateral = lateral;
+  if (foot) {
+    // Each paw turns into profile on its own first step. The shoulders can
+    // already be turning while the remaining paws still support the body.
+    const heading = (pose.turn * 2 - 1) * (.54 + .46 * foot.stance);
+    const target = petView(heading).point(pawForward, lateral, pawHeight);
+    const current = view.point(pawForward, lateral, pawHeight);
+    const shift = (target.x - current.x + foot.x) * (1 - airborne);
+    pawForward += shift * view.sin;
+    pawLateral += shift * view.cos;
+    pawHeight += (current.y - target.y - foot.y) * (1 - airborne);
+  }
   const ankleForward = pawForward - (hind ? 5.3 : 1.6);
   const ankleHeight = pawHeight + (hind ? 11 : 4.5) - (isCat ? 10 * liftPaw : 0);
   const joint = bentJoint(ankleForward - socket, height - ankleHeight, upper, lower, hind ? 1 : -1);
   const hip = view.point(socket, socketLateral, height);
-  const knee = view.point(socket + joint.forward, (socketLateral + lateral) / 2, height - joint.down);
-  const ankle = view.point(ankleForward, lateral, ankleHeight);
-  const paw = view.point(pawForward, lateral, pawHeight);
+  const knee = view.point(socket + joint.forward, (socketLateral + pawLateral) / 2, height - joint.down);
+  const ankle = view.point(ankleForward, pawLateral, ankleHeight);
+  const paw = view.point(pawForward, pawLateral, pawHeight);
   if (isCat && liftPaw) {
     // The elbow turns out of the walking plane as the wrist passes the chest.
     const fold = Math.max(0, Math.min(1, (liftPaw - .5) / .35));
@@ -152,7 +168,8 @@ function petLimb(leg: Leg, view: View, step: Point, bob: number, airborne: numbe
     ? hind ? `rgb(${127 + 55 * nearness}, ${105 + 52 * nearness}, ${96 + 49 * nearness})`
       : nearness > .5 ? "#F8E9DD" : "#EFDDD0"
     : `rgb(${197 + 48 * nearness}, ${112 + 50 * nearness}, ${52 + 23 * nearness})`;
-  const roll = view.sin * (step.y / .082) * (step.x / .14) * 13 + (isCat ? view.sin * 28 * liftPaw : 0);
+  const roll = (foot ? -view.sin * foot.roll : view.sin * (step.y / .082) * (step.x / .14) * 13)
+    + (isCat ? view.sin * 28 * liftPaw : 0);
   const facing = view.sin > 0 ? -1 : 1;
   const scale = isCat ? `scale(${facing * 1.12} 1.08)` : `scale(${facing} 1)`;
   return { path, color, paw: `translate(${paw.x} ${paw.y}) rotate(${roll}) ${scale}` };
@@ -161,9 +178,11 @@ function petLimb(leg: Leg, view: View, step: Point, bob: number, airborne: numbe
 export function petGait(species: PetSpecies, pose: PetPose, stride: PetStride) {
   const view = petView(pose.heading);
   const airborne = Math.min(1, Math.max(0, -pose.travelY / .20));
-  const weight = Math.sin(stride.phase * Math.PI * 4) * stride.walking * (1 - airborne);
-  const bob = weight * (species === "cat" ? .65 : 1.1) + (1 - pose.scaleY) * 24;
-  const limbs = petLegs.map(leg => {
+  const walk = pose.footfalls;
+  const weight = (walk?.weight ?? Math.sin(stride.phase * Math.PI * 4) * stride.walking) * (1 - airborne);
+  const bob = (walk ? walk.bob * (1 - airborne) : weight * (species === "cat" ? .65 : 1.1)) + (1 - pose.scaleY) * 24;
+  const limbs = petLegs.map((leg, i) => {
+    if (walk) return petLimb(leg, view, { x: 0, y: 0 }, bob, airborne, pose, species, walk.feet[i]);
     const step = petFootstep(stride.phase * stride.cycle, leg.phase, stride.cycle);
     const x = step.x * stride.striding * (1 - airborne);
     const y = step.y * stride.walking * (1 - airborne) * (species === "cat" ? .78 : 1) - x * stride.slope;

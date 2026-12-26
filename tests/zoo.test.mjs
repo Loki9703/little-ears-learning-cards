@@ -12,12 +12,13 @@ const vite = await createServer({
 after(() => vite.close());
 const { animalProfiles, petLegs } = await vite.ssrLoadModule("/app/animalMotion.ts");
 const { petGait, restingStride } = await vite.ssrLoadModule("/app/petGait.tsx");
-const { zooActs, zooPose, sampleZooTrip, inAirOrWater, frogRoute } = await vite.ssrLoadModule("/app/zoo/motion.ts");
+const { zooActs, zooPose, sampleZooTrip, inAirOrWater, hopRoute } = await vite.ssrLoadModule("/app/zoo/motion.ts");
 const { hitsTree, monkeyTree, planMonkeyTrip, sampleMonkeyTrip } = await vite.ssrLoadModule("/app/zoo/monkey.ts");
 const { bearFrame } = await vite.ssrLoadModule("/app/animals/bearMotion.ts");
 const { lambFrame } = await vite.ssrLoadModule("/app/animals/lambMotion.ts");
 const { planSheepJump, takeOff, touchdown } = await vite.ssrLoadModule("/app/zoo/sheep.ts");
 const { bindJoints } = await vite.ssrLoadModule("/app/animals/joints.ts");
+const { bindZooFigure } = await vite.ssrLoadModule("/app/zoo/figure.ts");
 const { billPoint, gooseOutline } = await vite.ssrLoadModule("/app/animals/gooseMotion.ts");
 const { goosePlaylist, planGooseTrip, gooseStill, butterflyTarget } = await vite.ssrLoadModule("/app/zoo/goose.ts");
 const { climbFrame, climbStride, trunkCenter } = await vite.ssrLoadModule("/app/animals/cubClimb.ts");
@@ -42,6 +43,7 @@ function zooView(slug, [width, height, ceiling, floor]) {
 }
 const initial = { ...entrance, direction: -1 };
 const center = { x: .5, depth: 1 };
+const finite = v => Number.isFinite(v) || (v && typeof v === "object" && Object.values(v).every(finite));
 
 test("the zoo exposes an illustrated card, sound, lesson and unique action for all 21 animals", () => {
   assert.equal(slugs.length, 21);
@@ -55,6 +57,7 @@ test("the zoo exposes an illustrated card, sound, lesson and unique action for a
     assert.ok(html.includes('data-animal="' + slug + '"'));
     assert.ok(html.includes(items[index].name + "的专属动作，" + zooActs[slug].label));
     assert.ok(html.includes("听" + items[index].name + "的名字和声音，再听小知识"));
+    assert.ok(html.includes("点" + items[index].name + "听它打招呼。"));
     assert.match(html, /动物图鉴/);
     assert.match(html, /暂停探索/);
     assert.match(html, /class="flat-illustration/);
@@ -169,7 +172,7 @@ test("manual and autonomous performances have identical timing and distinct join
     for (let i = 0; i <= 64; i++) {
       const step = sampleZooTrip(slug, manual, manual.duration * i / 64);
       const pose = zooPose(slug, 0, step, 0);
-      assert.ok(Object.values(pose).every(Number.isFinite), slug);
+      assert.ok(finite(pose), slug);
       sequence.push([pose.head, pose.headLift, pose.wings, pose.mouth, pose.tail, pose.lean,
         pose.pawTap, pose.travelY, pose.crouch, pose.rise].map(n => Math.round(n * 1000)));
     }
@@ -216,6 +219,123 @@ test("single zoo animals explore both sides, stay clear of controls and return o
       }
       assert.ok(stops[0] < .35 && stops[1] > .65 && stops[2] === .5, slug);
     }
+  }
+});
+
+test("each walking animal plants its feet through acceleration, cruise and braking in both axes", () => {
+  const walkers = slugs.filter(slug => zooActs[slug].gait);
+  assert.equal(walkers.length, 13);
+  for (const slug of walkers) for (const [dx, dy] of [[.53, .68], [-.53, 0], [0, -.7], [-.02, .015]]) {
+    const view = zooView(slug, screens[3]);
+    const from = { x: .5 - dx / 2, depth: .5 - dy / 2, direction: -1 };
+    const target = { x: from.x + dx, depth: from.depth + dy };
+    const trip = planTrip(zooActs[slug], false, view, from, dx === 0 ? "call" : "walk", target, false);
+    const count = ["monkey", "rooster"].includes(slug) ? 2 : 4;
+    const raised = new Set(), previous = [];
+    const frames = trip.cycles * 64;
+    if (dx > 0) {
+      const turning = sampleZooTrip(slug, trip, .2);
+      assert.equal(turning.point.direction, 1);
+      assert.equal(turning.walking, 0);
+      assert.equal(turning.point.x, trip.from.x);
+    }
+    for (let i = 0; i <= frames; i++) {
+      const step = sampleZooTrip(slug, trip, trip.duration * (i / frames));
+      const { feet } = step.footfalls;
+      const { cx, base, size } = project(view, step.point, false);
+      assert.equal(feet.length, count, slug);
+      assert.ok(feet.filter(f => !f.lift).length >= count / 2, slug);
+      feet.forEach((f, k) => {
+        const x = cx + f.x * size / 128, y = base + f.y * size / 128;
+        if (i === 0 || i === frames) assert.ok(Math.hypot(f.x, f.y, f.lift, f.roll) < 1e-8, slug);
+        if (f.lift) raised.add(k);
+        else if (previous[k]) {
+          assert.ok(Math.hypot(x - previous[k].x, y - previous[k].y) < 1e-8, slug + " foot " + k);
+          assert.ok(f.roll === 0);
+        }
+        previous[k] = f.lift ? null : { x, y };
+      });
+    }
+    assert.equal(raised.size, count, slug);
+    assert.deepEqual(project(view, trip.to, false), project(view, target, false));
+  }
+});
+
+test("projected paws stay put while the pets stand up, the monkey steps in and cubs sway", () => {
+  const translation = s => s.match(/translate\(([^)]+)\)/)[1].split(" ").map(Number);
+  for (const slug of ["dog", "cat", "bear", "panda", "monkey", "sheep"]) for (const direction of [-1, 1]) {
+    const view = zooView(slug, screens[3]);
+    const trip = planTrip(zooActs[slug], false, view, { ...initial, direction }, "walk",
+      { x: .5 + .32 * direction, depth: .11 }, false);
+    const previous = [];
+    for (let frame = 0; frame <= 150; frame++) {
+      const time = trip.duration * frame / 150;
+      const step = sampleZooTrip(slug, trip, time);
+      const pose = zooPose(slug, time, step, direction > 0 ? 1 : 0);
+      const { cx, base, size } = project(view, step.point, false);
+      const paws = () => {
+        if (slug === "monkey") return monkeyFrame(pose).limbs.map(l => translation(l.toe));
+        if (slug === "sheep") {
+          const { legs } = lambFrame(pose);
+          return [1, 0, 3, 2].map(k => [legs[k].hoof.x, legs[k].hoof.y]);
+        }
+        if (slug === "bear" || slug === "panda") return bearFrame(pose, slug === "panda").limbs.map(l => [l.paw.x, l.paw.y]);
+        const sit = slug === "cat" ? (1 - Math.abs(pose.gaze)) ** 2 : 0;
+        return petGait(slug, { ...pose, sit }, restingStride).limbs.map(l => translation(l.paw));
+      };
+      const mirror = slug === "monkey" || slug === "sheep" ? -direction : 1;
+      paws().forEach(([u, v], i) => {
+        const x = cx + mirror * u * size / 128, y = base + v * size / 128;
+        if (step.footfalls.feet[i].lift) previous[i] = null;
+        else {
+          if (previous[i]) assert.ok(Math.hypot(x - previous[i].x, y - previous[i].y) < 1e-6, slug + " paw " + i);
+          previous[i] = { x, y };
+        }
+      });
+    }
+  }
+});
+
+test("a second tap blends the current hoof positions into the next walk and resets the joints at rest", () => {
+  const view = zooView("horse", screens[3]);
+  const profile = { getAttribute: () => "side", setAttribute() {} };
+  const shin = { setAttribute(key, value) { this[key] = value; } };
+  const hoof = { ...shin };
+  const group = { children: [shin, hoof], dataset: { walkLeg: "1", length: "38", offset: "-2", upper: "8", lower: "4" } };
+  const figure = bindZooFigure({
+    getAttribute: () => "horse", querySelector: () => profile,
+    querySelectorAll: selector => selector === "[data-walk-leg]" ? [group] : [],
+  }, "horse");
+  const trip = planTrip(zooActs.horse, false, view, initial, "walk", { x: .22, depth: .5 }, false);
+  const step = sampleZooTrip("horse", trip, trip.duration * .53);
+  figure.draw(1, step, step.point);
+  const moving = hoof.transform;
+  const change = planTrip(zooActs.horse, false, view, step.point, "walk", { x: .9, depth: .2 }, false);
+  const next = sampleZooTrip("horse", change, 0);
+  figure.draw(1, next, next.point);
+  assert.equal(hoof.transform, moving);
+  figure.draw(1.2, null, next.point);
+  assert.equal(hoof.transform, "translate(-2 38) rotate(0)");
+  assert.notEqual(hoof.transform, moving);
+  assert.doesNotMatch(shin.d, /NaN|Infinity/);
+});
+
+test("rabbit moves only in flight, gathering its feet before landing", () => {
+  const view = zooView("rabbit", screens[1]);
+  for (const kind of ["walk", "call", "perform"]) {
+    const trip = planTrip(zooActs.rabbit, false, view, initial, kind, { x: .24, depth: .15 }, false);
+    let previous = null, jumps = 0, tucked = false;
+    for (let i = 0; i <= 240; i++) {
+      const step = sampleZooTrip("rabbit", trip, trip.duration * i / 240);
+      const pose = zooPose("rabbit", 0, step, 0);
+      if (previous && !previous.walking && !step.walking) assert.deepEqual(step.point, previous.point);
+      if (previous && !previous.walking && step.walking) jumps++;
+      if (pose.pawTap > .9 && pose.travelY < -.07) tucked = true;
+      if (!step.walking) assert.ok(pose.travelY === 0);
+      previous = step;
+    }
+    assert.ok(tucked && jumps > 0);
+    assert.ok(Math.abs(previous.point.x - trip.to.x) < 1e-8);
   }
 });
 
@@ -286,8 +406,11 @@ test("portrait framing keeps each animal readable and the same size at every tap
     const fly = inAirOrWater(slug);
     const entry = project(view, entrance, fly);
     const fraction = entry.size * widths[slug] / 128 / view.width;
-    const readable = slug === "bee" ? fraction >= .32 && fraction <= .34 : fraction >= .35 && fraction <= .5;
+    const readable = slug === "bee" ? fraction >= .18 && fraction <= .20 : fraction >= .21 && fraction <= .26;
     assert.ok(readable, slug + " width " + fraction);
+    const left = project(view, { x: 0, depth: .5 }, fly);
+    const right = project(view, { x: 1, depth: .5 }, fly);
+    assert.ok(right.cx - left.cx >= .70 * view.width, slug);
     for (const x of [0, .32, .5, .62, 1]) for (const y of [0, .5, .6, 1]) {
       const tap = destinationAt(view, x, y, fly);
       const frame = project(view, tap, fly);
@@ -300,6 +423,18 @@ test("portrait framing keeps each animal readable and the same size at every tap
   }
 });
 
+test("phones, preview panes and tablets keep the same portrait framing", () => {
+  for (const screen of [[320, 568, 121, 465], [390, 844, 121, 741], [430, 932, 121, 829],
+    [718, 1021, 123, 889], [768, 1024, 90, 890]]) {
+    for (const slug of ["cat", "dog"]) {
+      const view = zooView(slug, screen);
+      assert.ok(Math.abs(project(view, entrance, false).bodyWidth / view.width - .26) < 1e-6);
+    }
+    const pond = pondArea(zooView("duck", screen));
+    assert.ok(Math.abs(pond.size / screen[0] - .19) < 1e-6);
+  }
+});
+
 test("the frog crouches, kicks in flight and folds before landing on each lily pad", () => {
   for (const screen of screens) {
     const view = zooView("frog", screen);
@@ -307,7 +442,7 @@ test("the frog crouches, kicks in flight and folds before landing on each lily p
     for (const [kind, auto] of [["walk", false], ["walk", true], ["perform", false], ["perform", true], ["call", false]]) {
       const target = kind === "call" ? center : destinationAt(view, .04, .15, false);
       const trip = planTrip(act, false, view, initial, kind, target, auto);
-      const { count } = frogRoute(trip, 0);
+      const { count } = hopRoute("frog", trip, 0);
       if (kind === "perform") assert.equal(count, 2);
       const [start, end] = kind === "perform" ? act.travel : [0, 1];
       const sample = phase => {
@@ -649,6 +784,7 @@ test("both edges of the kitten's wide box respond without capturing adjacent gro
     const u = project(view, stop, false).size / 128;
     for (const side of [-1, 1]) {
       assert.deepEqual(hitSpot(targets, x + side * 49 * u, y + 12 * u), { index: 0 });
+      assert.deepEqual(hitSpot(targets, x + side * 57 * u, y - 18 * u), { index: 0 });
     }
     assert.equal(hitSpot(targets, x, y + 32 * u), undefined);
   }
@@ -723,8 +859,13 @@ test("three fixed-size ducks explore the water and pause without drifting", () =
     const start = structuredClone(flock.ducks);
     const games = [];
     for (let frame = 0; frame < 1800; frame++) {
+      const before = flock.ducks.map(({ x, y, phase }) => ({ x, y, phase }));
       flock.advance(1 / 30, true);
       checkPond(flock, area, .85);
+      flock.ducks.forEach(({ x, y, phase }, i) => {
+        const travel = Math.hypot(x - before[i].x, y - before[i].y) / area.size;
+        assert.ok(Math.abs(phase - before[i].phase - 1.45 * travel) < 1e-8);
+      });
       const diving = flock.ducks.filter((_, i) => flock.dive(i)).length;
       const splashing = flock.ducks.some((_, i) => flock.action(i));
       assert.ok(diving <= 1 && !(diving && splashing));

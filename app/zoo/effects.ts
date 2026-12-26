@@ -5,7 +5,7 @@ import type { DuckStep } from "./duckDive";
 import type { bindZooFigure } from "./figure";
 import { nectarFlower } from "./garden";
 import { drawGooseGesture } from "./gooseEffects";
-import { frogRoute, inAirOrWater } from "./motion";
+import { hopRoute, inAirOrWater } from "./motion";
 import { takeOff, touchdown } from "./sheep";
 import { hold } from "./playPose";
 import { lily, oval, path, place, stroke, type Brush } from "./paint";
@@ -168,7 +168,7 @@ function frogWater(c: Brush, box: Box, view: View, trip: Journey | null, step: S
   }
   if (!trip || !step) return pad(box.cx, box.base, 1, 0);
   // Pads stay in world space while the frog travels through the air.
-  const { index, count, cycle, flight } = frogRoute(trip, step.progress);
+  const { index, count, cycle, flight } = hopRoute("frog", trip, step.progress);
   const start = project(view, trip.from, false), end = project(view, trip.to, false);
   const dx = (end.cx - start.cx) / count, dy = (end.base - start.base) / count;
   const x = start.cx + index * dx, y = start.base + index * dy;
@@ -194,12 +194,15 @@ export function drawZooEffects(c: Brush, slug: AnimalSlug, step: Step | null, bo
     frogWater(c, box, view, trip, step, time);
     return true;
   }
-  if (!step || !trip || (!t && !step.walking)) return false;
+  if (!step || !trip || !t) return false;
   const toward = trip.to.direction;
-  if (step.walking && !inAirOrWater(slug) && lift < 5 * u) {
-    place(c, cx, base, u, () => scatter(c, -toward * 23, -3, step.phase * 2 % 1, false));
+  // Keep ordinary footsteps clear. Only the chase and gallop kick up dust.
+  if ((slug === "horse" || slug === "dog") && step.walking && lift < 5 * u) {
+    place(c, cx - toward * 43 * u, base, u * .55, () => {
+      c.globalAlpha *= .55 * step.walking;
+      scatter(c, 0, -2, step.phase * 2 % 1, false);
+    });
   }
-  if (!t) return true;
   c.save();
   c.globalAlpha = Math.min(1, t * 9, (1 - t) * 9);
   const end = project(view, trip.to, inAirOrWater(slug));

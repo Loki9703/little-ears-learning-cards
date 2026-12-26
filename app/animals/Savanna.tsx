@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { WalkingLeg } from "./WalkingLeg";
 import { Eye, Eyes, Joint, Scarf, Shade } from "./Details";
 
 function LionFace({ fur }: { fur: string }) {
@@ -53,11 +54,11 @@ export function Lion() {
       <path fill={mane} d="M20-20Q7-22 8-33L11-32L9-42Q26-37 23-25L26-28Q24-22 20-20Z" />
       <path fill="#EB7725" d="M12-38Q19-35 21-29Z" />
     </Joint>
-    {[39, 78, 59, 100].map((x,i) => <Joint key={x} x={x} y={i < 2 ? 82 : 88} part={i === 0 || i === 3 ? "front" : "back"}>
-      <path fill={i < 2 ? "#CD7528" : "#F6A635"} d="M-10-5H10L8 26H-8Z" />
-      <path fill={i < 2 ? "#ECA340" : "#FFD17B"} stroke="#CB7835" strokeWidth="1.1" d="M-9 19Q0 16 8 20Q15 32 3 32H-8C-17 32-14 22-9 19Z" />
-      <path fill="none" d="M-8 27L-9 31M-2 27V31" stroke="#CE8340" strokeWidth="1.6" strokeLinecap="round" />
-    </Joint>)}
+    {[39, 78, 59, 100].map((x,i) => <WalkingLeg key={x} index={[1, 0, 3, 2][i]} x={x} y={i < 2 ? 82 : 88}
+      part={i === 0 || i === 3 ? "front" : "back"} length={23} upper={10} lower={8} coat={i < 2 ? "#CD7528" : "#F6A635"}>
+      <path fill={i < 2 ? "#ECA340" : "#FFD17B"} stroke="#CB7835" strokeWidth="1.1" d="M-9-4Q0-7 8-3Q15 9 3 9H-8C-17 9-14-1-9-4Z" />
+      <path fill="none" d="M-8 4L-9 8M-2 4V8" stroke="#CE8340" strokeWidth="1.6" strokeLinecap="round" />
+    </WalkingLeg>)}
     <path fill={fur} d="M28 77Q28 50 81 57C113 49 125 101 93 99Q74 94 54 101Q28 109 28 77Z" />
     <path fill="#FFDF89" d="M86 61Q102 58 106 74Q99 63 86 66Z" />
     <Joint part="head" x={50} y={47} angle={-3}>
@@ -81,10 +82,11 @@ export function Elephant() {
       <path d="M0 0Q12 0 17 15" fill="none" stroke="#7189B5" strokeWidth="3" />
       <path fill="#485780" d="M16 10Q11 17 23 22Q25 11 16 10Z" />
     </Joint>
-    {[40, 81, 61, 102].map((x,i) => <Joint key={x} x={x} y={i < 2 ? 83 : 89} part={i === 0 || i === 3 ? "front" : "back"}>
-      <path fill={i < 2 ? "#6582BA" : "#839DD2"} d="M-10-4H10V21Q14 32 5 32H-8Q-15 32-10 21Z" />
-      <path fill="#E2E8F9" d="M-11 30Q-8 23-5 31Q-2 21 2 31Q6 23 9 31Q7 32 5 32H-7Z" />
-    </Joint>)}
+    {[40, 81, 61, 102].map((x,i) => <WalkingLeg key={x} index={[1, 0, 3, 2][i]} x={x} y={i < 2 ? 83 : 89}
+      part={i === 0 || i === 3 ? "front" : "back"} length={23} upper={10} lower={9} coat={i < 2 ? "#6582BA" : "#839DD2"}>
+      <path d="M-10-3Q0-7 10-3Q14 9 5 9H-8Q-15 9-10-3Z" />
+      <path fill="#E2E8F9" d="M-11 7Q-8 0-5 8Q-2-2 2 8Q6 0 9 8Q7 9 5 9H-7Z" />
+    </WalkingLeg>)}
     <path fill={skin} d="M30 82Q30 52 82 55Q115 52 113 80C115 101 101 105 83 102Q72 99 56 103Q30 107 30 82Z" />
     <Scarf x={67} y={77} color="berry" angle={-8} size={.72} />
     <Joint part="head" x={55} y={46} angle={-3}>

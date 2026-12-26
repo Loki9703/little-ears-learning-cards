@@ -10,10 +10,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .zoo-world .valley-plane { transition: filter .32s ease; }
 }
-.zoo-world .valley-actor:not(.is-loaded) {
+.zoo-world[data-animal] .valley-actor:not(.is-loaded) {
   visibility: visible;
-  width: min(63vw, 50vh);
-  height: min(63vw, 50vh);
+  width: min(26vw, 30vh);
+  height: min(26vw, 30vh);
   left: 50%;
   top: 51%;
   transform: translate(-50%, -50%);
@@ -235,4 +235,21 @@
 @media (max-height: 340px) {
   .zoo-world .cub-options button:not(.valley-actor) { flex-direction: row; padding: 9px 4px; }
   .cub-options span { font-size: 24px; }
+}
+
+@media (max-width: 545px) and (min-height: 481px) {
+  .zoo-world[data-animal] .valley-actor:not(.is-loaded) { width: 35vw; height: 35vw; }
+  .zoo-world .valley-footer .valley-action:not(.duck-dive) { grid-area: action; }
+  .zoo-world[data-animal="duck"] .valley-footer {
+    grid-template-areas: "prev call action dive next";
+    grid-template-columns: 44px minmax(0, 1fr) auto auto 44px;
+    gap: 5px;
+  }
+  .zoo-world[data-animal="duck"] .valley-footer .valley-call { grid-area: call; }
+  .zoo-world[data-animal="duck"] .valley-footer button.valley-action {
+    padding-inline: clamp(6px, 2vw, 11px);
+    font-size: clamp(12px, 3.45vw, 14px);
+  }
+  .zoo-world[data-animal="duck"] .valley-action svg { display: none; }
+  .zoo-world .cub-actions button:last-child:not(.valley-actor) { min-width: 44px; }
 }

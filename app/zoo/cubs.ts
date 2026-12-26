@@ -1,4 +1,5 @@
 import { climbStride, trunkCenter } from "../animals/cubClimb";
+import { walkSeconds } from "../valley/footfalls";
 import type { PetPose } from "../petGait";
 import { clamp, planTrip, project, sampleTrip, type Destination, type Journey, type Performance,
   type Position, type Step, type View } from "../valley/motion";
@@ -79,8 +80,6 @@ export type CubStep = Step & {
   gesture?: CubAction;
   lift?: number;
   grip?: number;
-  dx?: number;
-  dy?: number;
 };
 
 export function planCubTrip(slug: Cub, act: Performance, view: View, from: CubPoint,
@@ -98,8 +97,10 @@ export function planCubTrip(slug: Cub, act: Performance, view: View, from: CubPo
   const distance = Math.hypot(end.cx - start.cx, end.base - start.base) / start.size;
   // Distinct crossing speeds even when a long walk reaches the stage's time limit.
   if (approach.stride < .001 || gesture === "roll") approach.duration = 0;
-  else if (kind !== "call") approach.duration = Math.min(slug === "panda" ? 5.6 : 4.9, (.72 + 1.46 * distance) / act.pace);
-  approach.cycles = Math.max(1, Math.round(distance / (slug === "panda" ? .30 : .38)));
+  else if (kind !== "call") {
+    const pace = Math.min(slug === "panda" ? 5.6 : 4.9, (.72 + 1.46 * distance) / act.pace);
+    approach.duration = Math.max(pace, walkSeconds(approach, slug === "panda" ? 2 : 2.35));
+  }
   const climbing = gesture === "tree" || gesture === "cane";
   // The climb always ends facing the trunk, including approach from the left.
   const to = climbing ? { ...approach.to, direction: -1 as const } : approach.to;
@@ -126,10 +127,7 @@ export function sampleCubTrip(view: View, act: Performance, position: CubPoint,
   const after = elapsed - descend - approach.duration;
   if (after < 0 || !gesture) {
     if (!approach.duration) return { ...still, point: trip.to, progress };
-    const a = project(view, approach.from, false), b = project(view, approach.to, false);
-    const unit = 128 / (a.size * approach.cycles);
-    return { ...sampleTrip(act, approach, elapsed - descend), progress,
-      dx: (b.cx - a.cx) * unit, dy: (b.base - a.base) * unit };
+    return { ...sampleTrip(act, approach, elapsed - descend), progress };
   }
   const t = clamp(after / seconds);
   if (gesture === "tree" || gesture === "cane") {
@@ -157,7 +155,7 @@ export function sampleCubTrip(view: View, act: Performance, position: CubPoint,
 }
 
 export type CubPose = PetPose & {
-  stepPhase?: number; walking?: number; strideX?: number; strideY?: number;
+  stepPhase?: number; walking?: number;
   honey?: number; lick?: number; tumble?: number; tuck?: number; climbing?: number; slide?: number;
 };
 
@@ -170,8 +168,6 @@ export function poseCub(p: CubPose, step: CubStep | null, panda: boolean) {
   const beat = (n: number) => Math.sin(t * Math.PI * 2 * n);
   p.stepPhase = phase;
   p.walking = move;
-  p.strideX = step?.dx ?? 0;
-  p.strideY = step?.dy ?? 0;
   p.travelY = -(step?.lift ?? 0) / 128;
   p.stretch = step?.grip ?? 0;
   // A panda loosens its grip to slide down. The bear steps down paw by paw.

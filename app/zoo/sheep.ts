@@ -1,6 +1,7 @@
 import { clamp, planTrip, project, sampleTrip, type Journey, type Performance, type Position, type Step, type View } from "../valley/motion";
 import { hold } from "./playPose";
 import type { PetPose } from "../petGait";
+import { walkSeconds } from "../valley/footfalls";
 
 // Action time is local to the jump. The walk to the start is separate so
 // even a lamb standing over the fence has room for take-off and landing.
@@ -25,7 +26,7 @@ export function planSheepJump(act: Performance, view: View, from: Position, auto
   const start = { x: .5 - direction * radius, depth: .8 };
   const runIn = planTrip(act, false, view, from, "walk", start, auto);
   if (runIn.stride < .001) runIn.duration = 0;
-  else runIn.duration = clamp(runIn.duration * .65, .6, 2.6);
+  else runIn.duration = Math.max(clamp(runIn.duration * .65, .6, 2.6), walkSeconds(runIn, 2.8));
   const runUp = 2 * radius * view.width / size * 128 * runFraction;
   return { ...runIn, kind: "perform", runIn, runUp, duration: runIn.duration + act.seconds,
     to: { x: 1 - start.x, depth: start.depth, direction } };
@@ -40,11 +41,11 @@ export function sampleSheepJump(act: Performance, trip: SheepJump, elapsed: numb
   return { point: { ...to, x }, walking: 0, phase: 0, stride: 0, progress, action, runUp };
 }
 
-export function poseSheep(p: PetPose, step: (Step & { runUp?: number }) | null, bounce: number) {
+export function poseSheep(p: PetPose, step: (Step & { runUp?: number }) | null) {
   const t = step?.action ?? 0;
-  p.travelY = -.014 * bounce;
   if (!t) return;
-  const f = clamp((t - takeOff) / flight);
+  // Subtracting the run-in time can put a contact a few ulps into flight.
+  const f = t <= takeOff + 1e-12 ? 0 : t >= touchdown - 1e-12 ? 1 : (t - takeOff) / flight;
   p.travelY = -34 / 128 * 4 * f * (1 - f);
   p.lambJump = t;
   // Ground displacement since the last planted step, in the drawing's units.

@@ -16,7 +16,7 @@ export function lambFrame(p?: PetPose) {
   const push = hold(t, .23, takeOff, .35, .52);
   const reach = hold(t, .48, .65, touchdown, .815);
   const angle = 13 * push - 11 * reach;
-  const drop = 8 * (p?.crouch ?? 0) - 4 * push - 3 * reach;
+  const drop = 8 * (p?.crouch ?? 0) - 4 * push - 3 * reach + (p?.footfalls?.bob ?? 0);
   const sin = Math.sin(angle * Math.PI / 180), cos = Math.cos(angle * Math.PI / 180);
   const legs = lambLegs.map(({ x, hind, near }) => {
     const y = near ? 81 : 77;
@@ -30,7 +30,12 @@ export function lambFrame(p?: PetPose) {
     let dx = (step ?? 0) * 128, dy = (rise ?? 0) * 110, roll = -(step ?? 0) * 260;
     // A small lead between the two sides keeps the pairs distinct in profile.
     const lag = near ? .014 : 0;
-    if (t && hind) {
+    const foot = p?.footfalls?.feet[(near ? 2 : 0) + (hind ? 0 : 1)];
+    if (foot && p) {
+      dx = foot.x * (p.turn > .5 ? -1 : 1);
+      dy = foot.y;
+      roll = foot.roll;
+    } else if (t && hind) {
       const kick = blend(t, takeOff, .4);
       const gather = blend(t, .485 + lag, .62 + lag);
       const plant = blend(t, .68 + lag, .77 + lag);

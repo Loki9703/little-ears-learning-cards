@@ -1,9 +1,11 @@
 import { dinosaurFootstep, dinosaurPose, dinosaurRigs, type DinosaurSlug } from "../dinosaurMotion";
+import { planSteps, sampleSteps, turnTime, walkSeconds, type Gait, type WalkPath } from "./footfalls";
 
 export type Performance = {
   label: string;
   seconds: number;
   pace: number;
+  gait?: Gait;
   route?: "shore" | "flyby";
   // Some gestures finish at permanent landmarks on either side of the scene.
   stops?: readonly [left: Destination, right: Destination];
@@ -39,7 +41,7 @@ export type Bounds = {
   above?: number; below?: number; scale?: number;
 };
 export type Camera = {
-  groundOffset: number; skyCenter: number; flightBottom?: number;
+  groundOffset: number; skyCenter: number; widthFraction: number; flightBottom?: number;
 };
 export type View = { width: number; height: number; ceiling: number; floor: number; bounds: Bounds; camera?: Camera };
 export type Destination = { x: number; depth: number };
@@ -51,6 +53,7 @@ export type Journey = {
   to: Position;
   duration: number;
   cycles: number;
+  path?: WalkPath;
   stride: number;
   auto: boolean;
 };
@@ -68,18 +71,17 @@ const tau = 2 * Math.PI;
 export const shoreline = (width: number, height: number) =>
   mix(.402, .32, clamp((height / width - .95) / 1.16));
 
-const valleyCamera: Camera = { groundOffset: .024, skyCenter: .15 };
-const sidePadding = .024;
+const valleyCamera: Camera = { groundOffset: .024, skyCenter: .15, widthFraction: .27 };
 function travelArea(view: View, flying: boolean) {
   const { width, height, ceiling, floor, bounds, camera = valleyCamera } = view;
   const bw = bounds.right - bounds.left, bh = bounds.bottom - bounds.top;
   const ground = flying ? Math.min(floor - Math.min(38, height * .055), height * (camera.flightBottom ?? 1)) : floor;
   const span = Math.max(1, ground - ceiling);
-  // Fit once to the available space. Neither the path nor the current pose
-  // affects the scale. Leave about half of each axis free for travel.
-  const size = Math.min(width * .47 / bw, span * .48 / bh) * (bounds.scale ?? 1);
+  // Keep the same share of the field across phones, split panes and tablets.
+  // In landscape the available height can limit the figure first.
+  const size = Math.min(width * camera.widthFraction / bw, span * .39 / bh) * (bounds.scale ?? 1);
   const bodyWidth = size * bw, bodyHeight = size * bh;
-  const edge = bodyWidth / 2 + width * sidePadding;
+  const edge = bodyWidth / 2 + width * .016;
   const near = ground - (bounds.below ?? 0) * size;
   const horizon = flying ? height * camera.skyCenter + bodyHeight / 2 : height * (shoreline(width, height) + camera.groundOffset);
   const far = Math.min(near, Math.max(ceiling + bodyHeight + (bounds.above ?? .045) * size, horizon));
@@ -134,10 +136,17 @@ export function planTrip(profile: Performance, flying: boolean, view: View, from
   const travel = kind === "perform" ? profile.travel : undefined;
   const movingSeconds = duration * (travel ? travel[1] - travel[0] : 1);
   const maxCycles = Math.floor(movingSeconds * clamp(profile.pace * 2.2, 1.55, 3));
-  const cycles = Math.max(1, Math.min(maxCycles, Math.round(relative / (profile.pace > 1.2 ? .215 : .16))));
+  const direction = Math.abs(dx) < 10 ? from.direction : dx < 0 ? -1 : 1;
+  const path = profile.gait && relative > .001
+    ? { dx: dx * 128 / start.size, dy: (end.base - start.base) * 128 / start.size, turn: from.direction !== direction }
+    : undefined;
+  const cycles = path && profile.gait ? planSteps(profile.gait, path)
+    : Math.max(1, Math.min(maxCycles, Math.round(relative / (profile.pace > 1.2 ? .215 : .16))));
+  const seconds = kind === "perform" ? duration
+    : Math.max(duration, walkSeconds({ path, cycles }, kind === "call" ? 3.15 : 2.45));
   return {
-    kind, from: source, auto, duration,
-    to: { x: end.cx / view.width, depth: target.depth, direction: Math.abs(dx) < 10 ? from.direction : dx < 0 ? -1 : 1 },
+    kind, from: source, auto, duration: seconds, path,
+    to: { x: end.cx / view.width, depth: target.depth, direction },
     cycles, stride: Math.min(.146, .6 * relative / cycles),
   };
 }
@@ -151,7 +160,10 @@ export function sampleTrip(profile: Performance, journey: Journey, elapsed: numb
   const { from, to, kind, cycles, stride } = journey;
   const special = kind === "perform";
   const [a, b] = special ? profile.travel ?? [0, 1] : [0, 1];
-  const p = between(t, a, b);
+  const start = !special && journey.path?.turn ? turnTime / journey.duration : a;
+  const footfalls = journey.path && profile.gait
+    ? sampleSteps(profile.gait, journey.path, cycles, (t - start) / (b - start)) : undefined;
+  const p = footfalls?.along ?? between(t, a, b);
   const point: Position = {
     x: mix(from.x, to.x, p), depth: mix(from.depth, to.depth, p), direction: to.direction,
   };
@@ -166,7 +178,8 @@ export function sampleTrip(profile: Performance, journey: Journey, elapsed: numb
       : t < .64 ? mix(.02, .73, between(t, .31, .64)) : mix(.73, to.depth, between(t, .64, 1));
   }
   const walking = stride < .001 ? 0 : Math.min(1, (p * 12) ** .5, ((1 - p) * 12) ** .5);
-  return { point, progress: t, action: special ? t : 0, phase: p * cycles, walking, stride };
+  return { point, progress: t, action: special ? t : 0, phase: footfalls?.phase ?? p * cycles,
+    walking: footfalls?.moving ?? walking, stride, ...(footfalls && { footfalls }) };
 }
 
 export type Step = ReturnType<typeof sampleJourney>;

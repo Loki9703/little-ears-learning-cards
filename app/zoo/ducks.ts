@@ -49,7 +49,7 @@ export function bindDuckPond(root: HTMLElement, view: View) {
           progress: 0, action: flock.action(i), phase, walking: speed, stride: 0, dive,
         };
         const localTime = time ? time + i * 1.37 : 0;
-        const sample = figure.draw(localTime, step, step.point, { cx: x, base: y, size }, sound);
+        const sample = figure.draw(localTime, step, step.point, sound);
         const left = x - (.5 - figure.bounds.left) * size;
         const waterline = y - sample.lift * size;
         const top = waterline - figure.bounds.bottom * size;

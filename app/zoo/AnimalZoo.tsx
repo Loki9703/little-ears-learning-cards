@@ -15,7 +15,7 @@ function Animal({ slug }: { slug: AnimalSlug }) {
   return <AnimalArt slug={slug} />;
 }
 
-type ZooProps = Omit<ExplorerProps, "onExit"> & { navigation: ReactNode };
+type ZooProps = Omit<ExplorerProps, "onExit"> & { navigation: ReactNode; onGreet: () => void };
 
 export default function AnimalZoo(props: ZooProps) {
   const item = props.items[props.index];

@@ -164,7 +164,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
 
     if (isAnimal(slug)) {
       if (!figure) return;
-      const sample = figure.draw(time, step, position, box, sound);
+      const sample = figure.draw(time, step, position, sound);
       angle = sample.angle;
       lift = rise(sample.lift);
       if (sample.pose.goose?.visitor) {
@@ -295,7 +295,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   function animate(now: number) {
     frame = 0;
     if (!alive || options.catalog || document.hidden || loading) return;
-    const active = slug === "bird" || pond?.flock.active || journey || options.playStage;
+    const active = (zoo && airborne) || pond?.flock.active || journey || options.playStage;
     const interval = active ? (zoo ? 1000 / 60 - 1 : 30) : 64;
     if (last && now - last < interval) { schedule(); return; }
     const delta = last ? Math.min((now - last) / 1000, .1) : 0;
@@ -398,34 +398,27 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     resetClock();
   }
 
-  // A small hit slop lets little fingers catch narrow tails and feet.
+  // The SVG uses visiblePainted, so gaps in the pose stay walkable. Sample
+  // just outside a tap for narrow tails and feet, after checking landmarks.
+  function paintedAnimal(x: number, y: number) {
+    return !!document.elementFromPoint(x, y)?.closest(".zoo-figure");
+  }
+
   function hit(clientX: number, clientY: number) {
     if (isAnimal(slug)) {
+      const r = root.getBoundingClientRect();
+      const x = clientX - r.left, y = clientY - r.top;
+      if (butterfly && Math.hypot(x - butterfly.x, y - butterfly.y) <= butterfly.radius) return butterfly.visitor;
+      if (paintedAnimal(clientX, clientY)) return true;
       if (slug !== "goose") {
-        const r = root.getBoundingClientRect();
-        const x = clientX - r.left, y = clientY - r.top;
         if (pond?.hit(x, y)) return { index: 0 };
         const spot = hitSpot(spots, x, y);
         if (spot) return spot;
       }
-      if (butterfly) {
-        const r = root.getBoundingClientRect();
-        const { x, y, radius, visitor } = butterfly;
-        if (Math.hypot(clientX - r.left - x, clientY - r.top - y) <= radius) return visitor;
-      }
-      if (isCub(slug)) {
-        const r = root.getBoundingClientRect();
-        if (cubHit(slug, view, clientX - r.left, clientY - r.top)) {
-          return !!document.elementFromPoint(clientX, clientY)?.closest(".zoo-figure");
-        }
-      }
-      const actors = pond ? Array.from(root.querySelectorAll(".valley-actor")) : [actor];
-      return actors.some(el => {
-        const r = el.getBoundingClientRect();
-        const x = (clientX - r.left - r.width / 2) / (r.width / 2 + 12);
-        const y = (clientY - r.top - r.height / 2) / (r.height / 2 + 12);
-        return x * x + y * y <= 1;
-      }) || document.elementFromPoint(clientX, clientY)?.closest(".zoo-figure") != null;
+      if (isCub(slug) && cubHit(slug, view, x, y)) return false;
+      if (slug === "monkey" && hitsTree(view, x, y)) return false;
+      return paintedAnimal(clientX - 6, clientY) || paintedAnimal(clientX + 6, clientY)
+        || paintedAnimal(clientX, clientY - 6) || paintedAnimal(clientX, clientY + 6);
     }
     if (!mask) return false;
     const rect = actor.getBoundingClientRect();
@@ -434,7 +427,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     const reversed = position.direction !== (dinosaurRigs[slug].facing ?? -1);
     const col = Math.floor((left + (right - left) * (reversed ? 1 - u : u) - .04) * maskSize / .92);
     const row = Math.floor((top + (bottom - top) * v - .04) * maskSize / .92);
-    const pad = Math.ceil(14 * maskSize / rect.width);
+    const pad = Math.ceil(7 * (right - left) * maskSize / (.92 * rect.width));
     for (let y = Math.max(0, row - pad); y <= Math.min(maskSize - 1, row + pad); y++) {
       for (let x = Math.max(0, col - pad); x <= Math.min(maskSize - 1, col + pad); x++) {
         if (mask.pixels[(y * maskSize + x) * 4 + 3] > 45) return true;

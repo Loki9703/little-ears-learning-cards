@@ -3,6 +3,7 @@ import { bindBear } from "./bearMotion";
 import { gooseBill, gooseOutline, type GooseFrame } from "./gooseMotion";
 import { bindMonkey } from "./monkeyMotion";
 import { bindLamb } from "./lambMotion";
+import { bindWalkingLegs } from "./WalkingLeg";
 
 type Motion = (p: PetPose, pivot: number) => string;
 const headRise = (p: PetPose) => p.headLift * 160 + p.breath * 80;
@@ -59,7 +60,8 @@ const joints = {
   front: p => step(p.feet, p.footAY),
   back: p => step(p.footBX, p.footBY),
   paw: p => `rotate(${p.tail * 70 + p.travelY * 130 + p.mouth * 8 + 173 * (p.wash ?? 0)})`,
-  hop: p => `translate(0 ${-p.travelY * 40}) rotate(${p.travelY * 115})`,
+  hop: p => `translate(0 ${7 * p.stretch - 5 * p.pawTap}) rotate(${18 * p.stretch - 24 * p.pawTap})`,
+  rabbitArm: p => `rotate(${p.tail * 70 + 19 * p.stretch + 32 * p.pawTap - 12 * p.crouch + 173 * (p.wash ?? 0)})`,
   // As the knee opens from 126° to 20°, the ankle rolls the toes down.
   // The offsets are mirrored by the drawing, so both feet push off together.
   frogThigh: p => `translate(0 ${5 * p.crouch}) rotate(${76 * p.stretch - 12 * p.crouch})`,
@@ -98,6 +100,7 @@ export function bindJoints(svg: SVGSVGElement) {
   const monkey = species === "monkey" ? bindMonkey(svg) : null;
   const lamb = species === "sheep" ? bindLamb(svg) : null;
   const profile = svg.querySelector<SVGGElement>("[data-view]");
+  const walk = profile && bindWalkingLegs(svg);
   const sideView = profile?.getAttribute("data-view") === "side";
   const parts = Array.from(svg.querySelectorAll<SVGGraphicsElement>("[data-joint]"), node => ({
     node, part: node.getAttribute("data-joint") as JointName,
@@ -111,7 +114,8 @@ export function bindJoints(svg: SVGSVGElement) {
     const pivot = Math.sin(Math.PI * pose.turn);
     const width = (pose.turn > .5 ? -1 : 1) * (1 - .3 * pivot);
     if (profile) {
-      profile.setAttribute("transform", `translate(64 0) scale(${width} 1) translate(-64 0)`);
+      const bob = walk?.(pose) ?? 0;
+      profile.setAttribute("transform", `translate(64 ${bob}) scale(${width} 1) translate(-64 0)`);
     }
     // Undo foreshortening on the face. Only the side view should mirror it.
     const faceWidth = 1 / (sideView ? Math.abs(width) : width);

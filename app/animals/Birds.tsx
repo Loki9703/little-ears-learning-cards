@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { WalkingLeg } from "./WalkingLeg";
 import { Eye, Eyes, Heart, Joint, Scarf, Shade } from "./Details";
 
 function Beak({ x = 0, y = 0, size = 1 }: { x?: number; y?: number; size?: number }) {
@@ -154,10 +155,11 @@ export function Rooster() {
       <path fill="#164961" d="M-1 8C18-19 43 0 37 21Q30 9 10 18Z" />
       <path fill="#78D8C1" d="M8-7Q19-25 35-10Q20-16 8-7Z" />
     </Joint>
-    {[44, 70].map((x, i) => <Joint key={x} part={i ? "back" : "front"} x={x} y={96}>
+    {[44, 70].map((x, i) => <WalkingLeg key={x} index={i} part={i ? "back" : "front"} x={x} y={96}
+      length={17} upper={2.6} lower={2.6} coat="#DF7523">
       <path fill="none" stroke="#DF7523" strokeWidth="5.2" strokeLinecap="round"
-        d="M0 0L0 17L-9 22M-1 17L-12 15M0 17L6 21" />
-    </Joint>)}
+        d="M0 0L-9 5M-1 0L-12-2M0 0L6 4" />
+    </WalkingLeg>)}
     <path fill="#B84925" d="M20 68Q20 50 67 61Q91 72 101 60Q106 90 79 102C52 112 20 106 20 68Z" />
     <Joint part="wing" x={66} y={73} angle={-11}>
       <path fill="#D66126" d="M-7 0C-1-17 20 4 38-6Q30 19 7 21Q-16 20-7 0Z" />

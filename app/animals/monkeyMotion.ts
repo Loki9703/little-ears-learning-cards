@@ -15,19 +15,20 @@ export function monkeyFrame(p: PetPose) {
   const walk = p.rise, climb = p.stretch, fruit = p.pawTap;
   const upright = walk + climb;
   const hip = 100 - 11 * upright;
-  const bob = 24 * (p.footAY + p.footBY) * walk;
-  const limbs = [-1, 1].map(side => {
+  const bob = p.footfalls?.bob ?? 24 * (p.footAY + p.footBY) * walk;
+  const limbs = [-1, 1].map((side, i) => {
     const left = side < 0, offset = left ? 0 : .5;
-    const stride = 128 * (left ? p.feet : p.footBX);
-    const lift = 185 * (left ? p.footAY : p.footBY);
+    const step = p.footfalls?.feet[i];
+    const stride = step ? step.x * (p.turn > .5 ? -1 : 1) : 128 * (left ? p.feet : p.footBX);
+    const lift = step?.y ?? 185 * (left ? p.footAY : p.footBY);
     const hand = hold(p.accent + offset), foot = hold(p.accent + offset + .5);
-    const ankleX = mix(58 + side * (19 - 9 * walk) + stride, (left ? 19 : 24) + 8 * foot.away, climb);
+    const ankleX = mix(58 + side * (19 - 6 * (step?.stance ?? walk)) + stride, (left ? 19 : 24) + 8 * foot.away, climb);
     const ankleY = mix(114 + lift, (left ? 92 : 108) + foot.y, climb);
     const hipX = 58 + side * (14 - 6 * upright) - climb * 6;
     const kneeX = (hipX + ankleX) / 2 + side * (6 - 4 * upright) - 6 * walk;
     const kneeY = (hip + ankleY) / 2 - 3 - climb * (9 + 5 * foot.away);
     const leg = `M${hipX} ${hip+bob}Q${kneeX} ${kneeY} ${ankleX} ${ankleY - 2}`;
-    const toe = `translate(${ankleX} ${ankleY}) rotate(${climb * 64 + lift * .8}) scale(${side} 1)`;
+    const toe = `translate(${ankleX} ${ankleY}) rotate(${climb * 64 + (step?.roll ?? lift * .8)}) scale(${side} 1)`;
     const shoulderX = 58 + side * 17 - climb * (left ? 2 : 14);
     const shoulderY = 78 + bob - 3 * climb;
     const grasp = p.grasp ?? 0, wave = p.wave ?? 0, peel = p.peel ?? 0;

@@ -1,22 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import AnimatedLearningScene from "./AnimatedLearningScene";
-import RocketLaunch, { ROCKET_ACTION_MS, ROCKET_COUNTDOWN_MS } from "./RocketLaunch";
+import { useEffect, useRef, useState } from "react";
 import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
-import { ANIMAL_ACTION_SECONDS, CAT_ACTION_SECONDS, DOG_ACTION_SECONDS } from "./animalMotion";
-import { EXCAVATOR_ACTION_SECONDS } from "./excavatorMotion";
-import { FORKLIFT_ACTION_SECONDS } from "./forkliftMotion";
-import { AIRPLANE_FLIGHT_SECONDS } from "./airplaneFlight";
-import { TRAIN_JOURNEY_SECONDS } from "./trainJourney";
-import { CIRCUIT_LAP_SECONDS, circuitVehicles } from "./VehicleCircuit";
-import { VEHICLE_JOURNEY_SECONDS, vehicleJourneys } from "./VehicleJourney";
-import { FIRE_RESCUE_SECONDS } from "./FireRescueCircuit";
+import TrafficTown from "./town/TrafficTown";
+import FruitOrchard from "./orchard/FruitOrchard";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
 type PlayStage = "name" | "sound" | "lesson";
-type MotionKey = "play" | "run" | "jump" | "waddle" | "nod" | "bounce" | "fly" | "flap" | "sniff" | "gallop" | "leap" | "spray" | "roar" | "drive" | "siren" | "chug" | "dig" | "soar" | "launch" | "zip" | "pedal" | "sail" | "hover" | "roll" | "peel" | "split" | "jiggle" | "sway" | "pop" | "stomp" | "charge" | "graze" | "tail-swing" | "prowl" | "club" | "crest-call" | "sail-stride" | "glide";
 const LESSON_PREFERENCE_KEY = "little-ears-lesson-audio";
 
 type CardItem = {
@@ -144,104 +135,14 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
   },
 };
 
-const motionByName: Record<string, MotionKey> = {
-  小狗: "play",
-  小猫: "jump",
-  小鸭: "waddle",
-  大白鹅: "waddle",
-  小牛: "nod",
-  小羊: "bounce",
-  小鸟: "fly",
-  大公鸡: "flap",
-  小猪: "sniff",
-  小马: "gallop",
-  小青蛙: "leap",
-  大象: "spray",
-  狮子: "roar",
-  小兔子: "leap",
-  小乌龟: "waddle",
-  小鱼: "sail",
-  小猴子: "bounce",
-  小熊: "nod",
-  大熊猫: "bounce",
-  蝴蝶: "fly",
-  小蜜蜂: "fly",
-  小汽车: "drive",
-  公交车: "drive",
-  消防车: "spray",
-  火车: "chug",
-  挖掘机: "dig",
-  叉车: "drive",
-  飞机: "soar",
-  救护车: "siren",
-  警车: "siren",
-  摩托车: "zip",
-  自行车: "pedal",
-  轮船: "sail",
-  直升机: "hover",
-  出租车: "drive",
-  货车: "drive",
-  火箭: "launch",
-  滑板: "zip",
-  蒸汽火车: "chug",
-  拖拉机: "drive",
-  赛车: "zip",
-  帆船: "sail",
-  苹果: "roll",
-  香蕉: "peel",
-  橙子: "roll",
-  西瓜: "split",
-  草莓: "bounce",
-  葡萄: "jiggle",
-  梨: "sway",
-  桃子: "bounce",
-  菠萝: "sway",
-  芒果: "roll",
-  猕猴桃: "split",
-  樱桃: "jiggle",
-  蓝莓: "pop",
-  柠檬: "roll",
-  甜瓜: "split",
-  牛油果: "sway",
-  霸王龙: "stomp",
-  三角龙: "charge",
-  腕龙: "graze",
-  剑龙: "tail-swing",
-  迅猛龙: "prowl",
-  甲龙: "club",
-  副栉龙: "crest-call",
-  棘龙: "sail-stride",
-  无齿翼龙: "glide",
-  雷龙: "graze",
-  梁龙: "tail-swing",
-  异特龙: "prowl",
-  双冠龙: "prowl",
-  食肉牛龙: "charge",
-  禽龙: "graze",
-  肿头龙: "charge",
-  镰刀龙: "tail-swing",
-  鸭嘴龙: "graze",
-  恐爪龙: "prowl",
-  阿根廷龙: "stomp",
-};
-
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
   const [index, setIndex] = useState(0);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [lessonOn, setLessonOn] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [rocketIgnitionAt, setRocketIgnitionAt] = useState<number | null>(null);
-  const [motionCycle, setMotionCycle] = useState(0);
   const [playStage, setPlayStage] = useState<PlayStage | null>(null);
-  const [showHint, setShowHint] = useState(true);
   const lastCard = useRef({ category, index });
-  const pointerStart = useRef<number | null>(null);
-  const didSwipe = useRef(false);
   const speakingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const motionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const ignitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioPlayer = useRef<HTMLAudioElement | null>(null);
   const audioResolve = useRef<(() => void) | null>(null);
   const playbackSession = useRef(0);
@@ -249,12 +150,7 @@ export default function Home() {
   const items = categories[category].items;
   const item = items[index];
   const isDinosaur = category === "dinosaurs";
-  const motionActive = isAnimating;
-  const soundLabel = category === "fruits" ? "特征" : "声音";
-  const soundStageHint = category === "fruits" ? "正在认识外形特征" : (item.effectHint ?? "正在听真实声音");
-  const listeningLabel = lessonOn ? "完整教学" : `名称和${soundLabel}`;
-  const tapHint = lessonOn ? "点一点，看动画、听讲解" : `点一点，听名字和${soundLabel}`;
-  const motion = motionByName[item.name] ?? "bounce";
+  const tapHint = lessonOn ? "点一点，看动画、听讲解" : "点一点，听名字和声音";
 
   useEffect(() => {
     let savedLessonOn = false;
@@ -270,8 +166,6 @@ export default function Home() {
   useEffect(() => {
     return () => {
       if (speakingTimer.current) clearTimeout(speakingTimer.current);
-      if (motionTimer.current) clearTimeout(motionTimer.current);
-      if (ignitionTimer.current) clearTimeout(ignitionTimer.current);
       playbackSession.current += 1;
       audioPlayer.current?.pause();
       audioResolve.current?.();
@@ -283,22 +177,13 @@ export default function Home() {
     audioPlayer.current?.pause();
     audioResolve.current?.();
     if (speakingTimer.current) clearTimeout(speakingTimer.current);
-    if (ignitionTimer.current) clearTimeout(ignitionTimer.current);
     audioPlayer.current = null;
-    setIsSpeaking(false);
     setPlayStage(null);
-  };
-
-  const stopMotion = () => {
-    if (motionTimer.current) clearTimeout(motionTimer.current);
-    setIsAnimating(false);
-    setRocketIgnitionAt(null);
   };
 
   const toggleLesson = () => {
     const nextLessonOn = !lessonOn;
     cancelPlayback();
-    stopMotion();
     setLessonOn(nextLessonOn);
     try {
       window.localStorage.setItem(LESSON_PREFERENCE_KEY, nextLessonOn ? "on" : "off");
@@ -308,29 +193,8 @@ export default function Home() {
     window.navigator.vibrate?.(18);
   };
 
-  const triggerMotion = () => {
-    if (motionTimer.current) clearTimeout(motionTimer.current);
-    setMotionCycle((current) => current + 1);
-    setIsAnimating(true);
-    setShowHint(false);
-    window.navigator.vibrate?.(28);
-    const motionDuration = item.name === "小狗" ? DOG_ACTION_SECONDS * 1000
-      : item.name === "小猫" ? CAT_ACTION_SECONDS * 1000
-      : category === "animals" ? ANIMAL_ACTION_SECONDS * 1000
-      : item.name === "挖掘机" ? EXCAVATOR_ACTION_SECONDS * 1000
-      : item.name === "叉车" ? FORKLIFT_ACTION_SECONDS * 1000
-      : circuitVehicles[item.name] ? CIRCUIT_LAP_SECONDS * 1000
-      : vehicleJourneys[item.name] ? VEHICLE_JOURNEY_SECONDS * 1000
-      : item.name === "消防车" ? FIRE_RESCUE_SECONDS * 1000
-      : item.name === "飞机" ? AIRPLANE_FLIGHT_SECONDS * 1000
-      : motion === "launch" ? ROCKET_ACTION_MS
-      : item.name === "火车" || item.name === "蒸汽火车" ? TRAIN_JOURNEY_SECONDS * 1000 : 3600;
-    motionTimer.current = setTimeout(() => setIsAnimating(false), motionDuration + 250);
-  };
-
   const changeCard = (direction: number) => {
     cancelPlayback();
-    stopMotion();
     setIndex((current) => (current + direction + items.length) % items.length);
     window.navigator.vibrate?.(18);
   };
@@ -375,7 +239,6 @@ export default function Home() {
 
   const playSoundAndLesson = async (session: number) => {
     if (session !== playbackSession.current) return;
-    setIsSpeaking(true);
     setPlayStage("sound");
     const repeats = item.effectRepeats ?? (item.effect ? 1 : 0);
     for (let repeat = 0; repeat < repeats; repeat += 1) {
@@ -393,65 +256,33 @@ export default function Home() {
       if (session !== playbackSession.current) return;
     }
     audioPlayer.current = null;
-    setIsSpeaking(false);
     setPlayStage(null);
   };
 
-  const playAudio = async (ignitionAt: number | null) => {
+  const playAudio = async () => {
     if (!speakerOn || typeof window === "undefined") return;
     cancelPlayback();
     const session = playbackSession.current;
-    setIsSpeaking(true);
-
     setPlayStage("name");
-    const nameLimit = ignitionAt === null ? undefined : Math.max(1, ignitionAt - window.performance.now());
-    await playClip(item.audio ?? "", isDinosaur ? 0.94 : 0.9, session, nameLimit);
-    if (session !== playbackSession.current) return;
+    await playClip(item.audio ?? "", isDinosaur ? 0.94 : 0.9, session);
+    if (session === playbackSession.current) await playSoundAndLesson(session);
+  };
 
-    const remaining = ignitionAt === null ? 0 : ignitionAt - window.performance.now();
-    if (remaining > 0) {
-      setIsSpeaking(false);
-      setPlayStage(null);
-      ignitionTimer.current = setTimeout(() => { void playSoundAndLesson(session); }, remaining);
-    } else {
-      await playSoundAndLesson(session);
-    }
+  // Each animal's name clip is already a short greeting ("小狗狗来啦！").
+  // A second tap can change the pose without cutting the sentence in half.
+  const greetAnimal = () => {
+    if (!speakerOn || !item.audio) return;
+    const player = audioPlayer.current;
+    if (!playStage && player && !player.paused && player.getAttribute("src") === item.audio) return;
+    cancelPlayback();
+    void playClip(item.audio, .9, playbackSession.current);
   };
 
   const selectCategory = (nextCategory: CategoryKey) => {
     if (nextCategory === "dinosaurs") lastCard.current = { category, index };
     cancelPlayback();
-    stopMotion();
     setCategory(nextCategory);
     setIndex(0);
-    setShowHint(true);
-  };
-
-  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    pointerStart.current = event.clientX;
-    didSwipe.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const handlePointerUp = (event: PointerEvent<HTMLButtonElement>) => {
-    if (pointerStart.current === null) return;
-    const distance = event.clientX - pointerStart.current;
-    pointerStart.current = null;
-    if (Math.abs(distance) > 48) {
-      didSwipe.current = true;
-      changeCard(distance < 0 ? 1 : -1);
-    }
-  };
-
-  const handleCardClick = () => {
-    if (didSwipe.current) {
-      didSwipe.current = false;
-      return;
-    }
-    const ignitionAt = motion === "launch" ? window.performance.now() + ROCKET_COUNTDOWN_MS : null;
-    setRocketIgnitionAt(ignitionAt);
-    triggerMotion();
-    void playAudio(ignitionAt);
   };
 
   const toggleSpeaker = () => {
@@ -460,12 +291,11 @@ export default function Home() {
   };
 
   const themeTabs = (
-    <nav className={category === "animals" ? "zoo-themes" : "category-switcher"} aria-label="选择认知主题">
+    <nav className="zoo-themes" aria-label="选择认知主题">
       {(Object.keys(categories) as CategoryKey[]).map((key) => (
         <button
           type="button"
           key={key}
-          className={category === "animals" ? undefined : category === key ? "category-button active" : "category-button"}
           aria-pressed={category === key}
           onClick={() => { if (key !== category) selectCategory(key); }}
         >
@@ -476,142 +306,41 @@ export default function Home() {
     </nav>
   );
 
-  if (isDinosaur || category === "animals") {
-    const explorer = {
-      items, index, speakerOn, lessonOn, playStage,
-      player: audioPlayer,
-      onPlay: () => { void playAudio(null); },
-      onStop: cancelPlayback,
-      onSelect: (next: number) => changeCard(next - index),
-      onSound: toggleSpeaker,
-      onLesson: toggleLesson,
-    };
-    if (!isDinosaur) return (
-      <AnimalZoo {...explorer} navigation={
-        <>
-          <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
-          <span className="sr-only">{item.name === "大白鹅"
-            ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
-            : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，左右滑动换一只</span>
-          {themeTabs}
-        </>
-      } />
-    );
-    return (
-      <DinosaurValley {...explorer}
-        onExit={() => {
-          cancelPlayback();
-          setCategory(lastCard.current.category);
-          setIndex(lastCard.current.index);
-        }}
-      />
-    );
-  }
-
-  const cardStyle = {
-    "--card-color": item.color,
-    "--accent-color": item.accent,
-  } as CSSProperties;
-
+  const explorer = {
+    items, index, speakerOn, lessonOn, playStage,
+    player: audioPlayer,
+    onPlay: () => { void playAudio(); },
+    onStop: cancelPlayback,
+    onSelect: (next: number) => changeCard(next - index),
+    onSound: toggleSpeaker,
+    onLesson: toggleLesson,
+  };
+  if (category === "fruits") return <FruitOrchard {...explorer} navigation={themeTabs} />;
+  if (category === "vehicles") return (
+    <TrafficTown {...explorer} navigation={themeTabs} onEffect={() => {
+      if (!speakerOn || !item.effect || playStage) return;
+      cancelPlayback();
+      void playClip(item.effect, item.effectVolume ?? .55, playbackSession.current, item.effectDuration);
+    }} />
+  );
+  if (!isDinosaur) return (
+    <AnimalZoo {...explorer} onGreet={greetAnimal} navigation={
+      <>
+        <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
+        <span className="sr-only">{item.name === "大白鹅"
+          ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
+          : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，左右滑动换一只</span>
+        {themeTabs}
+      </>
+    } />
+  );
   return (
-    <main className="app-shell" onKeyDown={(event) => {
-      if (event.key === "ArrowLeft") changeCard(-1);
-      if (event.key === "ArrowRight") changeCard(1);
-    }}>
-      <div className="sun-spot sun-spot-one" />
-      <div className="sun-spot sun-spot-two" />
-
-      <header className="topbar">
-        <div className="brand-mark" aria-hidden="true">♪</div>
-        <div className="brand-copy">
-          <p>小耳朵</p>
-          <h1>点点乐</h1>
-        </div>
-        <div className="topbar-actions">
-          <button
-            className={lessonOn ? "lesson-toggle active" : "lesson-toggle"}
-            type="button"
-            aria-label={lessonOn ? "关闭小知识讲解" : "打开小知识讲解"}
-            aria-pressed={lessonOn}
-            onClick={toggleLesson}
-          >
-            <span className="lesson-toggle-icon" aria-hidden="true">💡</span>
-            <span className="lesson-toggle-label">讲解</span>
-            <span className="lesson-toggle-state">{lessonOn ? "开" : "关"}</span>
-            <span className="lesson-switch" aria-hidden="true"><i /></span>
-          </button>
-          <button
-            className="sound-toggle"
-            type="button"
-            aria-label={speakerOn ? "关闭声音" : "打开声音"}
-            aria-pressed={speakerOn}
-            onClick={toggleSpeaker}
-          >
-            <span aria-hidden="true">{speakerOn ? "🔊" : "🔇"}</span>
-          </button>
-        </div>
-      </header>
-
-      {themeTabs}
-
-      <section className="learning-area" aria-live="polite">
-        <button
-          type="button"
-          className={`learning-card motion-${motion}${isSpeaking ? " is-speaking" : ""}${motionActive ? " is-animating" : ""}`}
-          style={cardStyle}
-          onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={() => { pointerStart.current = null; }}
-          onClick={handleCardClick}
-          aria-label={motion === "launch" ? "火箭，点一下开始五秒倒计时并发射，左右滑动换卡片" : `${item.name}，点一下看动画并听${listeningLabel}，左右滑动换卡片`}
-        >
-          <span className="card-number">{String(index + 1).padStart(2, "0")}</span>
-          <span className="scene-cloud cloud-one" aria-hidden="true" />
-          <span className="scene-cloud cloud-two" aria-hidden="true" />
-          <span className="scene-ground" aria-hidden="true" />
-          {motion === "launch" ? <RocketLaunch key={motionCycle} ignitionAt={rocketIgnitionAt} /> : <AnimatedLearningScene
-            category={category}
-            name={item.name}
-            fallbackEmoji={item.emoji}
-            motion={motion}
-            isActive={motionActive}
-            audioPlayer={audioPlayer}
-            motionCycle={motionCycle}
-            motionVariant={motionCycle % 3}
-            playStage={playStage}
-          />}
-          <span className={isSpeaking ? "sound-bubble visible" : "sound-bubble"} aria-hidden="true">
-            {playStage === "name" ? "听名字" : playStage === "lesson" ? (item.feature ?? "小知识") : item.sound}
-          </span>
-          <span className="word-group">
-            <strong>{item.name}</strong>
-            <span className="pinyin">{item.pinyin}</span>
-          </span>
-          <span className="tiny-prompt">{item.prompt}</span>
-          <span className={showHint ? "tap-hint" : "tap-hint subtle"}>
-            <span className={isSpeaking ? "stage-icon" : "tap-icon"} aria-hidden="true">{isSpeaking ? "♪" : "☝️"}</span>
-            {playStage === "name" ? "正在认识名称" : playStage === "sound" ? soundStageHint : playStage === "lesson" ? "正在学小知识" : motion === "launch" ? (rocketIgnitionAt === null ? "点一点，发射火箭" : "点一点，重新发射") : motionActive ? "看，小动画动起来啦！" : tapHint}
-          </span>
-          <span className="lesson-steps" aria-hidden="true">
-            <span className={playStage === "name" ? "active" : ""}>① 名称</span>
-            <span className={playStage === "sound" ? "active" : ""}>② {soundLabel}</span>
-            {lessonOn && <span className={playStage === "lesson" ? "active" : ""}>③ 小知识</span>}
-          </span>
-        </button>
-      </section>
-
-      <footer className="controls">
-        <button className="round-button" type="button" onClick={() => changeCard(-1)} aria-label="上一张">‹</button>
-        <div className="progress-overview" aria-label={`第 ${index + 1} 张，共 ${items.length} 张`}>
-          <span className="progress-track" aria-hidden="true">
-            <i style={{ width: `${((index + 1) / items.length) * 100}%` }} />
-          </span>
-          <span className="progress-count"><strong>{index + 1}</strong><span>/ {items.length}</span></span>
-        </div>
-        <button className="round-button" type="button" onClick={() => changeCard(1)} aria-label="下一张">›</button>
-      </footer>
-      <p className="swipe-tip"><span aria-hidden="true">↔</span> 左右滑动换一张</p>
-      <a className="model-credit-link" href="/credits" target="_blank" rel="noreferrer">内容来源与许可说明</a>
-    </main>
+    <DinosaurValley {...explorer}
+      onExit={() => {
+        cancelPlayback();
+        setCategory(lastCard.current.category);
+        setIndex(lastCard.current.index);
+      }}
+    />
   );
 }

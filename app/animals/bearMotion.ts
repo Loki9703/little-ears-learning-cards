@@ -1,4 +1,4 @@
-import { animalFootstep, bearWalk, petLegs } from "../animalMotion";
+import { bearWalk, petLegs } from "../animalMotion";
 import { legSection } from "../petGait";
 import { climbFrame } from "./cubClimb";
 import type { CubPose } from "../zoo/cubs";
@@ -33,10 +33,10 @@ export function bearFrame(p: CubPose, panda: boolean) {
   const along = Math.min(1, Math.abs(travelX) / bearWalk.distance);
   const progress = turn > .5 ? 1 - along : along;
   const sway = Math.sin(phase * Math.PI * 2) * walking;
-  const bounce = (1 - Math.cos(phase * Math.PI * 4)) * walking;
+  const bob = p.footfalls?.bob ?? 0;
   const rock = sway * (panda ? 3.1 : 1.4);
   const torsoX = mix(64 - sideView * 5 + rock - honey * 8, grip ? (grip.hips.x + grip.shoulder.x) / 2 : undefined);
-  const torsoY = mix((panda ? 76 : 78) + sit * (panda ? 15 : 12) + low * (panda ? 17 : 6) - bounce * .9,
+  const torsoY = mix((panda ? 76 : 78) + sit * (panda ? 15 : 12) + low * (panda ? 17 : 6) + bob,
     grip ? 81 + grip.press * .8 : undefined);
   const rx = mix((panda ? 49 : 46) - (panda ? 16 : 17) * rise - tuck * 9, panda ? 30 : 27);
   const ry = mix((panda ? 32 : 31) - (panda ? 7 : 2) * low + wave * 8 + tuck * 9 - (panda ? 0 : 2) * sit, 34);
@@ -45,22 +45,19 @@ export function bearFrame(p: CubPose, panda: boolean) {
   const headX = mix(64 + sideView * (panda ? 17 : 19) - rock * .66 + wave * accent * 2 - honey * 6, grip?.head.x);
   const headY = mix((panda ? 57 : 55) + (panda ? 30 : 34) * low - wave * 12
     - sit * (panda ? 3 : 5) + tuck * (panda ? 19 : 21)
-    - bounce * (panda ? .75 : 1.7) + (panda ? accent * 1.35 : 0), grip?.head.y);
+    + bob * (panda ? .75 : 1.1) + (panda ? accent * 1.35 : 0), grip?.head.y);
   const face = mix(sideView * (panda ? 4 : 6) + honey * 3, panda ? -9 : -10);
   const roll = `rotate(${p.tumble ?? 0} 64 80)`;
   const head = `translate(${headX} ${headY}) rotate(${mix(-3 * sideView, 8)})`;
   const caneY = headY + 15 + p.mouth * 1.5;
-  const limbs = petLegs.map(({ side, hind, phase: offset }) => {
+  const limbs = petLegs.map(({ side, hind, phase: offset }, i) => {
     const far = (1 - side) / 2;
     const lateral = 20 - Math.abs(facing) * 9;
-    const drift = animalFootstep(phase + offset, .60, panda ? 6 : 8);
-    const dx = -drift.x * (p.strideX ?? 0) * walking;
-    const dy = (drift.y - drift.x * (p.strideY ?? 0)) * walking;
-    const card = bearStep(progress, offset);
-    const cardWalk = p.stepPhase == null;
+    const drift = p.footfalls?.feet[i];
+    const card = p.stepPhase == null ? bearStep(progress, offset) : null;
     const foot = {
-      x: 64 + facing * (hind ? -25 : 21) + side * lateral + (cardWalk ? card.x * facing : dx),
-      y: 116 - far * 6 - (hind ? 1 : 0) + (cardWalk ? -card.lift * Math.abs(facing) : dy),
+      x: 64 + facing * (hind ? -25 : 21) + side * lateral + (card ? card.x * facing : drift?.x ?? 0),
+      y: 116 - far * 6 - (hind ? 1 : 0) + (card ? -card.lift * Math.abs(facing) : drift?.y ?? 0),
     };
     const gripLimb = grip?.limb(hind, side < 0);
     // Reach first, then tuck the hind feet off the ground. The same curve

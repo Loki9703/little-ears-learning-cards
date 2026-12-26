@@ -89,7 +89,7 @@ export function Rabbit() {
       <Eyes gap={14} y={2} size={.97} />
       <Muzzle y={8} size={.8} nose="#EE7882" fur="#FFF9F5" />
     </Joint>
-    {[-1,1].map(s => <Joint key={s} part="paw" x={58+s*17} y={83} flip={s<0}>
+    {[-1,1].map(s => <Joint key={s} part="rabbitArm" x={58+s*17} y={83} flip={s<0}>
       <path fill={fur} stroke="#E2C0B7" strokeWidth="1.2" d="M-4 0Q5-7 9 5C13 23-5 31-6 16Z" />
     </Joint>)}
   </>;

@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test, { after } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+const vite = await createServer({
+  configFile: false,
+  appType: "custom",
+  esbuild: { jsx: "automatic" },
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+after(() => vite.close());
+const load = (file) => vite.ssrLoadModule("/app/town/" + file);
+const { townRoutes, routeFor } = await load("routes.ts");
+const { advance, crosswalk, depart, endpoint, newRide, project, roadPoint, tapVehicle, townLayout } =
+  await load("motion.ts");
+const { frame } = await load("frame.ts");
+const { VehicleArt } = await load("Fleet.tsx");
+const { StationEffects, Trails } = await load("Interactions.tsx");
+const { Scenery } = await load("Scenery.tsx");
+const routes = Object.values(townRoutes);
+const portrait = townLayout(390, 844, 119, 694);
+const desktop = townLayout(1366, 860, 82, 745);
+const landscape = townLayout(844, 390, 62, 311);
+const render = (component, props) => renderToStaticMarkup(createElement("svg", null, createElement(component, props)));
+
+test("portrait routes keep the whole vehicle and its touch target together at both edges", () => {
+  for (const l of [portrait, townLayout(320, 568, 115, 491), townLayout(718, 1021, 117, 918)]) {
+    for (const route of routes) {
+      const r = newRide(route, l);
+      const left = roadPoint(route, l, 0, l.h);
+      const right = roadPoint(route, l, l.w, 0);
+      assert.ok(right.x - left.x > .71);
+      for (const dir of [-1, 1]) {
+        const f = frame(route, l, { ...r, dir, pos: dir < 0 ? left : right });
+        const width = f.width * f.s;
+        assert.ok(f.x >= width / 2 && f.x + width / 2 <= l.w, route.id);
+        assert.ok(width / l.w <= .269 && (route.id === "rocket" || width / l.w >= .237), route.id);
+        if (route.surface === "rail") {
+          assert.ok(Math.abs(f.artX - dir * 247 * f.s - (f.x - dir * width / 2)) < .001);
+          const art = render(VehicleArt, { id: route.id, pose: f.pose });
+          assert.match(art, /translate\(-190 0\)/);
+          assert.doesNotMatch(art, /translate\(-313 0\)/);
+        }
+      }
+    }
+  }
+  assert.equal(desktop.compact, false);
+  assert.equal(landscape.compact, false);
+});
+
+test("the second coach on wider screens stays inside the train's touch target", () => {
+  for (const l of [desktop, landscape]) for (const route of routes.filter(r => r.surface === "rail")) {
+    for (const dir of [-1, 1]) {
+      const pos = roadPoint(route, l, dir < 0 ? 0 : l.w, l.h);
+      const f = frame(route, l, { ...newRide(route, l), dir, pos });
+      const half = f.width * f.s / 2;
+      assert.ok(half * 2 <= l.w * .269 && f.x >= half && f.x + half <= l.w);
+      assert.ok(Math.abs(f.artX - dir * 370 * f.s - (f.x - dir * half)) < .001);
+      assert.match(render(VehicleArt, { id: route.id, pose: f.pose }), /translate\(-313 0\)/);
+    }
+  }
+});
+
+test("the town has one illustrated vehicle, scene and two named activities per existing audio card", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const section = page.split("  vehicles: {")[1].split("  fruits: {")[0];
+  const names = Array.from(section.matchAll(/\{ name: "([^"]+)"/g), (m) => m[1]);
+  assert.equal(names.length, 21);
+  assert.deepEqual(names, Object.keys(townRoutes));
+  for (const key of ["id", "scene"]) assert.equal(new Set(routes.map((r) => r[key])).size, 21);
+  assert.equal(new Set(routes.flatMap((r) => r.stops.map((s) => s[1]))).size, 42);
+  const art = new Set();
+  for (const route of routes) {
+    const html = render(VehicleArt, { id: route.id });
+    assert.ok(html.length > 150, route.id);
+    art.add(html);
+    const view = render(Scenery, { route, l: portrait });
+    assert.doesNotMatch(view, /NaN|Infinity|undefined/);
+    assert.match(view, /town-stop-0/);
+    assert.match(view, /town-stop-1/);
+  }
+  assert.equal(art.size, 21);
+});
+
+test("every autonomous route visits both landmarks and draws the moving parts at both stops", () => {
+  for (const route of routes) {
+    const r = newRide(route, portrait),
+      visited = new Set();
+    const movements = new Set();
+    for (let i = 0; i < 750; i++) {
+      advance(r, route, portrait, 0.05, false, false);
+      if (r.phase === "move") movements.add(Math.round(r.pos.x * 100));
+      if (r.phase !== "act" || visited.has(r.stop) || r.elapsed < 1) continue;
+      visited.add(r.stop);
+      const f = frame(route, portrait, r);
+      const scene = { route, l: portrait, r, f };
+      const html =
+        render(VehicleArt, { id: route.id, pose: f.pose }) + render(Trails, scene) + render(StationEffects, scene);
+      assert.doesNotMatch(html, /NaN|Infinity|undefined/, route.id);
+      assert.deepEqual(r.pos, endpoint(route, portrait, r.stop));
+    }
+    assert.equal(visited.size, 2, route.id);
+    assert.ok(movements.size > 8, route.id);
+  }
+});
+
+test("road taps supersede the old destination, rail stays on track, aircraft and boats change altitude or depth", () => {
+  for (const route of routes) {
+    for (const l of [portrait, landscape, desktop]) {
+      const r = newRide(route, l);
+      const near = roadPoint(route, l, 0, l.h),
+        far = roadPoint(route, l, l.w, 0);
+      depart(r, route, l, near);
+      advance(r, route, l, 0.12, true, false);
+      depart(r, route, l, far);
+      for (let i = 0; i < 100; i++) advance(r, route, l, 0.05, true, false);
+      assert.deepEqual(r.pos, far, route.id);
+      assert.equal(r.phase, "rest");
+      const a = project(route, l, near),
+        b = project(route, l, far);
+      assert.ok(a.x < b.x);
+      if (route.surface === "rail") assert.equal(a.y, b.y);
+      else assert.ok(a.y > b.y, route.id);
+      assert.ok(a.y <= l.bottom && b.y > l.top);
+      const f = frame(route, l, r);
+      assert.ok(f.x + (f.width * f.s) / 2 <= l.w, route.id);
+    }
+  }
+});
+
+test("pause and reduced motion block roaming but keep manual tasks available", () => {
+  for (const route of routes) {
+    const r = newRide(route, desktop);
+    const start = r.pos;
+    for (let n = 0; n < 100; n++) advance(r, route, desktop, 0.1, true, false);
+    for (let n = 0; n < 100; n++) advance(r, route, desktop, 0.1, false, true);
+    assert.deepEqual(r.pos, start);
+    depart(r, route, desktop, r.next);
+    for (let n = 0; n < 12; n++) advance(r, route, desktop, 0.1, true, true);
+    assert.equal(r.visits, 1, route.id);
+  }
+});
+
+test("the car waits before the crosswalk and rolls forward only on green", () => {
+  const route = routeFor("小汽车");
+  for (const l of [portrait, desktop, landscape]) {
+    const r = newRide(route, l);
+    depart(r, route, l, 0);
+    advance(r, route, l, r.duration, true, false);
+    assert.equal(r.phase, "act");
+    const front = () => r.pos.x * l.w - 119 * l.size;
+    const { x, half } = crosswalk(route, l);
+    assert.ok(front() > x + half);
+    assert.ok(r.pos.x * l.w + 119 * l.size < l.w);
+    const stopped = r.pos.x;
+    advance(r, route, l, r.duration * 0.65, true, false);
+    assert.equal(r.pos.x, stopped);
+    advance(r, route, l, r.duration * 0.35 + 0.01, true, false);
+    assert.ok(r.pos.x * l.w + 119 * l.size < x - half);
+    assert.ok(front() > 0);
+    assert.equal(r.phase, "rest");
+    assert.equal(r.next, 1);
+  }
+});
+
+test("tapping the racer starts a sprint and boosts an ongoing ride without changing its goal", () => {
+  const route = routeFor("赛车");
+  const r = newRide(route, portrait);
+  tapVehicle(r, route, portrait);
+  assert.equal(r.phase, "move");
+  advance(r, route, portrait, 0.1, true, false);
+  assert.ok(r.pos.x > 0.5);
+  const goal = r.target;
+  const normal = { ...r, flash: 0 };
+  tapVehicle(r, route, portrait);
+  for (const car of [r, normal]) advance(car, route, portrait, 0.1, true, false);
+  assert.ok(r.pos.x > normal.pos.x);
+  assert.equal(r.target, goal);
+  advance(r, route, portrait, r.duration, true, false);
+  assert.deepEqual(r.pos, goal);
+});
+
+test("the passenger or cargo stays on board while moving and transfers on arrival", () => {
+  for (const name of ["公交车", "出租车", "救护车", "挖掘机", "货车", "叉车", "直升机", "自行车"]) {
+    const route = routeFor(name),
+      r = newRide(route, portrait);
+    depart(r, route, portrait, 0);
+    for (let i = 0; i < 150; i++) advance(r, route, portrait, 0.05, true, false);
+    assert.equal(r.aboard, true, name);
+    depart(r, route, portrait, 1);
+    advance(r, route, portrait, 0.25, true, false);
+    assert.equal(r.aboard, true);
+    for (let i = 0; i < 150; i++) advance(r, route, portrait, 0.05, true, false);
+    assert.equal(r.aboard, false, name);
+    assert.equal(r.visits, 2);
+  }
+});
+
+test("pointing directly at a drop-off makes an empty vehicle fetch the passenger or cargo first", () => {
+  for (const name of ["公交车", "出租车", "救护车", "挖掘机", "货车", "叉车", "直升机", "自行车"]) {
+    const route = routeFor(name),
+      r = newRide(route, portrait);
+    depart(r, route, portrait, 1);
+    assert.equal(r.stop, 0);
+    assert.equal(r.pending, 1);
+    let boarded = false;
+    for (let i = 0; i < 250; i++) {
+      advance(r, route, portrait, 0.05, true, false);
+      if (r.aboard) boarded = true;
+    }
+    assert.ok(boarded);
+    assert.equal(r.last, 1);
+    assert.equal(r.aboard, false);
+    assert.equal(r.pending, null);
+  }
+});
+const runManual = (ride, route, seconds = 10) => {
+  for (let n = 0; n < seconds * 20; n++) advance(ride, route, portrait, 0.05, true, false);
+};
+test("repeating a stop while boarding cannot undo boarding or replace the requested drop-off", () => {
+  for (const name of ["公交车", "出租车", "救护车"]) {
+    const route = routeFor(name);
+    for (const goal of [0, 1]) {
+      const r = newRide(route, portrait);
+      depart(r, route, portrait, goal);
+      advance(r, route, portrait, r.duration, true, false);
+      for (let i = 0; i < 4; i++) depart(r, route, portrait, r.next);
+      runManual(r, route);
+      assert.equal(r.visits, goal + 1);
+      assert.equal(r.aboard, goal === 0);
+      assert.equal(r.last, goal);
+      if (!goal) {
+        depart(r, route, portrait, 0);
+        assert.equal(r.phase, "rest");
+        assert.equal(r.aboard, true);
+      }
+    }
+  }
+});
+test("putting out the fire or growing flowers requires supplies and survives a free drive", () => {
+  for (const name of ["消防车", "拖拉机", "蒸汽火车"]) {
+    const route = routeFor(name),
+      r = newRide(route, portrait);
+    assert.equal(r.next, 0);
+    depart(r, route, portrait, 1);
+    assert.equal(r.stop, 0);
+    assert.equal(r.pending, 1);
+    runManual(r, route, 13);
+    assert.equal(r.completed, 1);
+    depart(r, route, portrait, { x: 0.5, y: 0.5 });
+    runManual(r, route);
+    assert.equal(r.completed, 1);
+    assert.equal(r.last, null);
+  }
+});
+test("cars cross both ways facing the direction of travel and wait for the light", () => {
+  const route = routeFor("小汽车"),
+    r = newRide(route, portrait);
+  for (const dir of [-1, 1]) {
+    depart(r, route, portrait, 0);
+    advance(r, route, portrait, r.duration, true, false);
+    const x = r.pos.x;
+    assert.equal(r.dir, dir);
+    advance(r, route, portrait, r.duration * 0.6, true, false);
+    assert.equal(r.pos.x, x);
+    advance(r, route, portrait, r.duration * 0.33, true, false);
+    assert.equal(Math.sign(r.pos.x - x), dir);
+    runManual(r, route);
+  }
+  depart(r, route, portrait, { x: 0.25, y: 0.8 });
+  runManual(r, route);
+  assert.deepEqual(r.pos, { x: 0.25, y: 0.8 });
+});
+test("manual train departure, airplane rollout and direct steering work with roaming paused", () => {
+  const train = routeFor("火车"),
+    r = newRide(train, portrait);
+  tapVehicle(r, train, portrait);
+  assert.equal(r.phase, "move");
+  advance(r, train, portrait, r.duration, true, false);
+  advance(r, train, portrait, r.duration * 0.42, true, false);
+  assert.ok(frame(train, portrait, r).through > 0);
+  const plane = routeFor("飞机"),
+    p = newRide(plane, portrait);
+  assert.deepEqual(p.pos, endpoint(plane, portrait, 0));
+  depart(p, plane, portrait, 1);
+  const start = p.pos;
+  advance(p, plane, portrait, p.duration * 0.23, true, false);
+  assert.ok(p.pos.x > start.x);
+  assert.equal(p.pos.y, start.y);
+  runManual(p, plane);
+  assert.deepEqual(p.pos, endpoint(plane, portrait, 1));
+  for (const route of routes) {
+    const r = newRide(route, portrait),
+      goal = { x: 0.61, y: 0.3 },
+      x = r.pos.x;
+    depart(r, route, portrait, goal);
+    advance(r, route, portrait, 0.03, true, false, goal);
+    assert.ok(Math.abs(r.pos.x - x) < Math.abs(goal.x - x));
+    depart(r, route, portrait, goal);
+    runManual(r, route);
+    assert.deepEqual(r.pos, goal);
+  }
+});

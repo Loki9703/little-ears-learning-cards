@@ -39,7 +39,7 @@ export function zooBounds(slug: AnimalSlug): Bounds {
 }
 
 export const zooCamera: Camera = {
-  groundOffset: .105, skyCenter: .255,
+  groundOffset: .105, skyCenter: .255, widthFraction: .26,
 };
 
 export const birdCamera: Camera = {
