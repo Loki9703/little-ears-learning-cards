@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Landmark, Windmill } from "./Landmarks";
+import { Railway } from "./Railway";
 import {
   airborne,
   crosswalk,
@@ -8,6 +9,7 @@ import {
   endpoint,
   horizon,
   landmark,
+  mountainRoad,
   passenger,
   project,
   type Layout,
@@ -166,6 +168,58 @@ function Sky({ route, l }: Props) {
     </>
   );
 }
+function MountainRoad({ l }: { l: Layout }) {
+  const { center, left, right, low, high, start, end } = mountainRoad(l);
+  const s = l.size;
+  const path = `M0 ${low}H${start}C${(2 * start + end) / 3} ${low} ${(start + 2 * end) / 3} ${high} ${end} ${high}H${l.w}`;
+  return (
+    <>
+      <defs>
+        <clipPath id="town-road-window">
+          <rect width={left} height={l.h} />
+          <rect x={right} width={l.w - right} height={l.h} />
+        </clipPath>
+      </defs>
+      <path d={path} stroke="#fce2a2" strokeWidth={90 * s} fill="none" />
+      <path d={path} stroke="var(--town-road)" strokeWidth={76 * s} fill="none" />
+      <path
+        d={path}
+        transform={`translate(0 ${21 * s})`}
+        stroke="#fff4d5"
+        strokeWidth={5 * s}
+        strokeDasharray={`${32 * s} ${23 * s}`}
+        fill="none"
+      />
+      <g transform={`translate(${center} ${low}) scale(${s})`}>
+        <path d="M-231-43Q-161-276-54-238Q54-324 150-206Q203-141 230-43Z" fill="#488569" />
+        {[-1, 1].map((d) => (
+          <g key={d} transform={`scale(${d} 1)`}>
+            <path d="M24 0V-104A93 109 0 0 1 210-104V0" fill="#334059" stroke="#9b704e" strokeWidth="29" />
+            <path d="M24 0V-104A93 109 0 0 1 210-104V0" fill="none" stroke="#ffd696" strokeWidth="15" />
+            <path
+              d="M207-44H220M207-91H220M203-137L216-141M181-181L193-191M143-202L146-218"
+              stroke="#a66f44"
+              strokeWidth="6"
+            />
+            <circle cx="144" cy="-169" r="9" fill="#ffe57e" />
+          </g>
+        ))}
+        <path d="M-125 45V-128Q-125-218-54-238Q22-306 101-236Q125-201 125-127V45Z" fill="#548e68" />
+        <path d="M-125 45V-128Q-125-218-54-238Q-10-277 42-260Q-61-231-64-108L-69 45Z" fill="#70aa72" />
+        <path
+          d="M-79-174L-56-191M-37-219L-17-231M63-101L76-112"
+          stroke="#a6cf77"
+          strokeWidth="12"
+          strokeLinecap="round"
+        />
+        <use href="#leTree" transform="translate(33 17) scale(1.63)" />
+        <use href="#leBush" transform="translate(-76 41) scale(1.33)" />
+        <use href="#leBush" transform="translate(85 47) scale(1.16)" />
+      </g>
+    </>
+  );
+}
+
 function Ground({ route, l }: Props) {
   const { id, surface } = route;
   const { w, h, bottom } = l,
@@ -182,7 +236,6 @@ function Ground({ route, l }: Props) {
   const bend = 16 * (1 - (2 * inset) / w) ** 2;
   const crossing = id === "car" || id === "policecar" ? crosswalk(route, l) : null;
   const edging = track ? "url(#town-stripes)" : "#ffe4ad";
-  const rail = project(route, l, { x: 0.5, y: 0.56 }).y;
   if (surface === "sea")
     return (
       <>
@@ -308,18 +361,9 @@ function Ground({ route, l }: Props) {
         </>
       )}
       {surface === "rail" ? (
-        <>
-          <rect y={rail - 43} width={w} height="91" fill="#ba9464" />
-          {range(w / 43 + 1).map((i) => (
-            <rect key={i} x={i * 43} y={rail - 39} width="26" height="76" rx="4" fill="#775141" />
-          ))}
-          {[-30, 4].map((n) => (
-            <g key={n}>
-              <rect width={w} y={rail + n} height="16" fill="#485567" />
-              <rect width={w} y={rail + n - 5} height="8" fill="#cbd4d5" />
-            </g>
-          ))}
-        </>
+        <Railway route={route} l={l} />
+      ) : id === "motorcycle" ? (
+        <MountainRoad l={l} />
       ) : (
         <>
           <path
@@ -436,7 +480,9 @@ export const Scenery = memo(function Scenery({ route, l }: Props) {
               </>
             )}
             <g transform={`translate(${pin.x} ${pin.y}) scale(${pin.scale})`}>
-              {!skyTarget && <ellipse rx="105" ry="12" fill="#315744" opacity=".17" />}
+              {!skyTarget && !(route.surface === "rail" && side) && (
+                <ellipse rx="105" ry="12" fill="#315744" opacity=".17" />
+              )}
               <g className={`town-stop-${side}`}>
                 <Landmark route={route} side={side} />
               </g>

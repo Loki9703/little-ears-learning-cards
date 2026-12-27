@@ -15,8 +15,10 @@ const vite = await createServer({
 after(() => vite.close());
 const load = (file) => vite.ssrLoadModule("/app/town/" + file);
 const { townRoutes, routeFor } = await load("routes.ts");
-const { advance, crosswalk, curb, depart, doorstep, endpoint, landmark, newRide, project, roadPoint, tapVehicle, townLayout } =
-  await load("motion.ts");
+const {
+  advance, cloudTime, crosswalk, curb, depart, doorstep, endpoint, landmark, mountainRoad, newRide,
+  project, railway, ramp, rampHeight, roadHeight, roadPoint, tapVehicle, townLayout,
+} = await load("motion.ts");
 const { frame, passengerPath } = await load("frame.ts");
 const { VehicleArt, forkLift } = await load("Fleet.tsx");
 const { StationEffects, Trails } = await load("Interactions.tsx");
@@ -35,7 +37,10 @@ test("portrait routes keep the whole vehicle and its touch target together at bo
       const r = newRide(route, l);
       const left = roadPoint(route, l, 0, l.h);
       const right = roadPoint(route, l, l.w, 0);
-      assert.ok(right.x - left.x > .71);
+      if (route.id === "train") {
+        closeTo(right.x, railway(l).approach);
+        assert.ok(right.x * l.w + 134 * l.size < railway(l).portal);
+      } else assert.ok(right.x - left.x > .71);
       for (const dir of [-1, 1]) {
         const f = frame(route, l, { ...r, dir, pos: dir < 0 ? left : right });
         const width = f.width * f.s;
@@ -104,7 +109,10 @@ test("every autonomous route visits both landmarks and draws the moving parts at
         render(VehicleArt, { id: route.id, pose: f.pose }) + render(Trails, scene) + render(StationEffects, scene);
       assert.doesNotMatch(html, /NaN|Infinity|undefined/, route.id);
       if (route.id === "tractor") assert.ok(r.pos.x > .174 && r.pos.x < .826);
-      else assert.deepEqual(r.pos, endpoint(route, portrait, r.stop));
+      else if (route.id === "train" && r.stop === 1) {
+        assert.ok(r.pos.x > railway(portrait).approach);
+        closeTo(f.y, railway(portrait).upper);
+      } else assert.deepEqual(r.pos, endpoint(route, portrait, r.stop));
     }
     assert.equal(visited.size, 2, route.id);
     assert.ok(movements.size > 8, route.id);
@@ -402,7 +410,7 @@ test("manual train departure, airplane rollout and direct steering work with roa
   assert.deepEqual(p.pos, endpoint(plane, portrait, 1));
   for (const route of routes) {
     const r = newRide(route, portrait),
-      goal = { x: 0.61, y: 0.3 },
+      goal = roadPoint(route, portrait, portrait.w * .61, portrait.top + .6 * portrait.span),
       x = r.pos.x;
     depart(r, route, portrait, goal);
     advance(r, route, portrait, 0.03, true, false, goal);
@@ -410,5 +418,174 @@ test("manual train departure, airplane rollout and direct steering work with roa
     depart(r, route, portrait, goal);
     runManual(r, route);
     assert.deepEqual(r.pos, goal);
+  }
+});
+
+test("the whole train enters the upper portal before the nose comes out on the lower line", () => {
+  const route = routeFor("火车");
+  for (const l of layouts) {
+    const r = newRide(route, l);
+    const { upper, lower, half, edge, exit } = railway(l);
+    const view = render(Scenery, { route, l });
+    assert.equal(view.match(/fill="url\(#town-sleepers\)"/g).length, 2);
+    assert.ok(upper < lower && lower + 25 * l.size < l.bottom);
+    depart(r, route, l, 1);
+    advance(r, route, l, r.duration, true, false);
+    const cross = (entering) => {
+      const start = entering ? upper : lower;
+      const end = entering ? lower : upper;
+      const dt = r.duration / 180;
+      let previous = frame(route, l, r), hidden = false, emerged = false;
+      for (let i = 0; i < 180; i++) {
+        advance(r, route, l, dt, true, false);
+        const f = frame(route, l, r);
+        assert.ok(f.y === start || f.y === end);
+        assert.equal(f.dir, f.y === upper ? 1 : -1);
+        assert.ok((f.x - previous.x) * f.dir >= -0.001 || f.hit.width < 1);
+        closeTo(f.hit.width, Math.max(0, Math.min(edge, f.x + half) - Math.max(0, f.x - half)));
+        if (f.hit.width < .001) hidden = true;
+        if (f.y === end && f.hit.width > 1) {
+          assert.ok(hidden);
+          emerged = true;
+        }
+        if (emerged) assert.equal(f.y, end);
+        previous = f;
+      }
+      assert.ok(hidden && emerged);
+      closeTo(previous.hit.width, 2 * half);
+      if (r.phase === (entering ? "act" : "move")) advance(r, route, l, .001, true, false);
+    };
+    cross(true);
+    assert.deepEqual(r.pos, exit);
+    assert.equal(r.phase, "rest");
+    depart(r, route, l, roadPoint(route, l, l.w * .4, upper));
+    advance(r, route, l, r.duration, true, false);
+    closeTo(frame(route, l, r).y, lower);
+    depart(r, route, l, 0);
+    advance(r, route, l, r.duration, true, false);
+    advance(r, route, l, r.duration / 2, true, false);
+    const parked = frame(route, l, r);
+    closeTo(parked.artX - 57.5 * parked.dir * parked.s, landmark(route, l, 0).x);
+    assert.equal(parked.pose.door, 1);
+    closeTo(parked.y, lower);
+    advance(r, route, l, r.duration, true, false);
+    depart(r, route, l, 1);
+    cross(false);
+    assert.equal(r.phase, "act");
+    assert.deepEqual(r.pos, endpoint(route, l, 1));
+  }
+});
+
+test("a queued station visit follows the exit even with reduced motion or repeated taps", () => {
+  const route = routeFor("火车");
+  for (const l of layouts) for (const reduced of [false, true]) {
+    const r = newRide(route, l);
+    depart(r, route, l, 1);
+    advance(r, route, l, r.duration, true, reduced);
+    advance(r, route, l, r.duration * .43, true, reduced);
+    depart(r, route, l, 0);
+    depart(r, route, l, 1);
+    advance(r, route, l, r.duration, true, reduced);
+    assert.deepEqual(r.from, railway(l).exit);
+    assert.equal(r.stop, 0);
+    advance(r, route, l, r.duration, true, reduced);
+    advance(r, route, l, r.duration, true, reduced);
+    assert.equal(r.visits, 2);
+    assert.deepEqual(r.pos, endpoint(route, l, 0));
+  }
+});
+
+test("the motorcycle crosses the hill in both directions, with both wheels following the road", () => {
+  const route = routeFor("摩托车");
+  for (const l of layouts) {
+    const r = newRide(route, l);
+    const { left, right, low, high } = mountainRoad(l);
+    const view = render(Scenery, { route, l });
+    assert.match(view, /town-road-window/);
+    for (const side of [0, 1]) {
+      depart(r, route, l, side);
+      const dt = r.duration / 200;
+      let hidden = false;
+      for (let i = 0; i < 200; i++) {
+        advance(r, route, l, dt, true, false);
+        const f = frame(route, l, r);
+        assert.equal(f.dir, side ? 1 : -1);
+        if (f.hit.width < .001) hidden = true;
+        else assert.ok(f.hit.x + f.hit.width / 2 <= left + .001 || f.hit.x - f.hit.width / 2 >= right - .001);
+        for (const dx of [-76, 76]) {
+          const axle = f.y + dx * f.s * Math.tan(f.tilt * Math.PI / 180);
+          closeTo(axle, roadHeight(l, f.x + dx * f.s * f.dir));
+        }
+      }
+      assert.ok(hidden);
+      if (r.phase === "move") advance(r, route, l, .001, true, false);
+      advance(r, route, l, r.duration, true, false);
+      const parked = frame(route, l, r);
+      closeTo(parked.base, side ? high : low);
+      closeTo(parked.hit.width, parked.width * parked.s);
+    }
+  }
+});
+
+test("takeoff goes through the fixed cloud and leaves it behind at cruising altitude", () => {
+  const route = routeFor("飞机");
+  for (const l of layouts) {
+    const r = newRide(route, l);
+    const cloud = landmark(route, l, 1);
+    depart(r, route, l, 1);
+    advance(r, route, l, r.duration * cloudTime, true, false);
+    const crossing = frame(route, l, r);
+    closeTo(crossing.x, cloud.x);
+    assert.ok(crossing.y - 55 * crossing.s < cloud.y && crossing.y > cloud.y);
+    assert.match(render(StationEffects, { route, l, r, f: crossing }), /#leCloud/);
+    advance(r, route, l, r.duration, true, false);
+    advance(r, route, l, r.duration / 2, true, false);
+    const clear = frame(route, l, r);
+    assert.ok(clear.x > cloud.x + clear.width * clear.s / 2 && clear.y < cloud.y);
+    assert.doesNotMatch(render(StationEffects, { route, l, r, f: clear }), /#leCloud/);
+  }
+});
+
+test("the skateboard rolls down and up the ramps before each jump", () => {
+  const route = routeFor("滑板");
+  for (const l of layouts) {
+    const r = newRide(route, l);
+    for (const side of [0, 1]) {
+      const pin = landmark(route, l, side);
+      depart(r, route, l, side);
+      const dt = r.duration / 64;
+      let tilted = false;
+      for (let i = 0; i < 63; i++) {
+        advance(r, route, l, dt, true, false);
+        const f = frame(route, l, r);
+        if (Math.abs(f.tilt) > 1) tilted = true;
+        for (const dx of [-ramp.axle, ramp.axle]) {
+          const wheel = f.y + dx * f.s * Math.tan(f.tilt * Math.PI / 180);
+          closeTo(wheel, pin.y - rampHeight(l, f.x + f.dir * dx * f.s) * f.s);
+        }
+      }
+      assert.ok(tilted);
+      advance(r, route, l, dt * 2, true, false);
+      const takeoff = frame(route, l, r);
+      closeTo(takeoff.y, pin.y - ramp.height * l.size);
+      advance(r, route, l, r.duration, true, false);
+      closeTo(frame(route, l, r).y, takeoff.y);
+    }
+  }
+});
+
+test("the steam train runs on the bridge deck and the whole racer clears the stripe", () => {
+  for (const l of layouts) {
+    const steam = routeFor("蒸汽火车");
+    const bridge = landmark(steam, l, 1);
+    const stop = project(steam, l, endpoint(steam, l, 1));
+    closeTo(stop.x, bridge.x);
+    closeTo(stop.y, bridge.y);
+    assert.equal(render(Scenery, { route: steam, l }).match(/fill="url\(#town-sleepers\)"/g).length, 1);
+    const racer = routeFor("赛车");
+    const finish = landmark(racer, l, 1);
+    const car = project(racer, l, endpoint(racer, l, 1));
+    assert.ok(car.x - 132 * l.size > finish.x + 16);
+    assert.ok(car.x + 130 * l.size < l.w);
   }
 });

@@ -121,7 +121,16 @@ export function planPlay(slug: PlayAnimal, view: View, from: Position, trick: Tr
   const across = crossing.has(trick);
   const direction = from.x < .5 ? 1 : -1;
   if (trick === "fetch") Object.assign(goal, { x: .73, depth: .78 });
-  else if (across && Math.abs(from.x - .5) < .155) goal.x = .5 - .21 * direction;
+  else if (trick === "arch") {
+    // Clear both pillars before the arch appears, including after a tap near
+    // the centre. The crown and the foot rocks must fit above the controls.
+    if (Math.abs(from.x - .5) < .24) goal.x = .5 - .24 * direction;
+    const far = project(view, { x: .5, depth: 0 }, true);
+    const near = project(view, { x: .5, depth: 1 }, true);
+    const u = far.size / 128, span = Math.max(1, near.base - far.base);
+    goal.depth = clamp(goal.depth, clamp((view.ceiling + 128 * u - far.base) / span),
+      clamp((view.floor - 22 * u - far.base) / span));
+  } else if (across && Math.abs(from.x - .5) < .155) goal.x = .5 - .21 * direction;
   else if (trick === "eight" || trick === "circle") Object.assign(goal, { x: .5, depth: .5 });
   else if (trick === "weeds") goal.depth = Math.max(.64, from.depth);
   else if (trick === "tongue") goal.x = clamp(from.x, .39, .61);

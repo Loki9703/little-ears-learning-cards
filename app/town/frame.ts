@@ -5,9 +5,14 @@ import {
   doorOffset,
   doorstep,
   mix,
+  mountainRoad,
   moveProgress,
   passenger,
   project,
+  railway,
+  ramp,
+  rampHeight,
+  roadHeight,
   smooth,
   trainGeometry,
   type Layout,
@@ -38,16 +43,23 @@ export function frame(route: Route, l: Layout, r: Ride) {
     tap = arc(1 - r.flash);
   let tilt = 0,
     lift = 0;
-  if (!r.reduced) {
+  if (id === "motorcycle") {
+    const rear = roadHeight(l, x - dir * 76 * s);
+    const front = roadHeight(l, x + dir * 76 * s);
+    tilt = (Math.atan2(front - rear, 152 * s) * 180) / Math.PI;
+    lift = (base - (rear + front) / 2) / s;
+  } else if (id === "skateboard") {
+    const dx = dir * ramp.axle * s;
+    const rise = rampHeight(l, x - dx) - rampHeight(l, x + dx);
+    tilt = (Math.atan2(rise * (1 - r.pos.y), 2 * ramp.axle) * 180) / Math.PI;
+    if (!r.reduced) {
+      lift = 4 * t * (1 - t) * jumpHeight(at);
+      tilt += -11 * tap + 17 * Math.sin(t * 2 * Math.PI);
+    }
+  } else if (!r.reduced) {
     if (route.surface === "sea") {
       tilt = 2.5 * Math.sin(r.clock * 2.1) - speed * (id === "sailboat" ? 4 : 2.5);
       lift = 3.5 * Math.sin(r.clock * 2.6) + 5;
-    } else if (id === "skateboard") {
-      lift = speed * 6 + 4 * t * (1 - t) * jumpHeight(at);
-      tilt = -11 * tap + 17 * Math.sin(t * 2 * Math.PI) - 8 * speed;
-    } else if (id === "motorcycle" && at === 1) {
-      tilt = -12 * speed - pulse * 7;
-      lift = 21 * speed;
     } else if (id === "helicopter") {
       lift = 6 * Math.sin(2.7 * r.clock);
       tilt = 6 * speed + 3 * tap;
@@ -67,9 +79,7 @@ export function frame(route: Route, l: Layout, r: Ride) {
       lift = speed * (1 + Math.cos(r.wheel / 11)) * (route.surface === "trail" ? 1.5 : 0.85);
     }
   }
-  // One full pass between the two tunnel portals, with a connected carriage.
-  const through = id === "train" && at === 1 && !r.reduced ? smooth(t) : 0;
-  const railX = (x + through * l.w) % l.w;
+  const through = id === "train" && at === 1 ? t : 0;
   const y = base - lift * s;
   const exchange = passenger(id) && r.phase === "act" && (r.aboard || r.source === at);
   // Open fully, let the passenger reach the step, then close before driving off.
@@ -98,9 +108,15 @@ export function frame(route: Route, l: Layout, r: Ride) {
   // Keep the actor's bounds and effects in the same coordinate system as its hit area.
   const tall = ["bicycle", "motorcycle", "skateboard", "sailboat", "rocket"].includes(id);
   const height = tall ? 176 : id === "racecar" ? 116 : 146;
-  const center = through ? railX : x;
-  const artX = rail ? center + train.engine * dir : center;
-  return { x: center, artX, through, y, base, s, tilt, dir, pose, t, u, pulse, exchange, boarding, height, width };
+  const artX = rail ? x + train.engine * dir : x;
+  const half = (width * s) / 2;
+  const tunnel = id === "motorcycle" ? mountainRoad(l) : null;
+  const start = tunnel && x >= tunnel.center ? tunnel.right : 0;
+  const end = tunnel && x < tunnel.center ? tunnel.left : id === "train" ? railway(l).edge : l.w;
+  const left = Math.max(start, x - half);
+  const right = Math.min(end, x + half);
+  const hit = { x: (left + right) / 2, width: Math.max(0, right - left) };
+  return { x, artX, through, hit, y, base, s, tilt, dir, pose, t, u, pulse, exchange, boarding, height, width };
 }
 export type Frame = ReturnType<typeof frame>;
 
@@ -119,9 +135,4 @@ export function passengerPath(route: Route, l: Layout, r: Ride, f: Frame) {
   const stride = r.reduced || route.id === "ambulance" ? 0 : Math.abs(Math.sin(8 * Math.PI * p));
   const y = ground - s * (3 * stride + 39 * step);
   return { x, y, ground, wait, stop, scale: s * mix(0.71, 0.36, step), opacity: 1 - smooth((step - 0.68) / 0.32) };
-}
-export function tunnelOpacity(route: Route, r: Ride) {
-  if (route.id !== "motorcycle" || r.stop !== 0) return 1;
-  const t = actProgress(r);
-  return 1 - smooth(clamp((arc(t) - 0.4) * 2)) * 0.94;
 }

@@ -1,6 +1,7 @@
 import {
   arc,
   clamp,
+  cloudTime,
   crosswalk,
   curve,
   doorstep,
@@ -316,24 +317,6 @@ export function StationEffects(props: Scene) {
       </g>
     );
   }
-  if (id === "train" && right && !r.reduced) {
-    const open = smooth(t * 7) * smooth((1 - t) * 7);
-    return (
-      <g>
-        <clipPath id="town-tunnel-edge">
-          <rect y="-200" width="145" height="211" />
-        </clipPath>
-        <g transform={`translate(${pin.x} ${pin.y}) scale(${pin.scale})`}>
-          <use href="#town-tunnel" clipPath="url(#town-tunnel-edge)" />
-        </g>
-        {open > 0 && (
-          <g transform={`translate(${85 * s * open} ${pin.y}) scale(${-s * open} ${s})`}>
-            <use href="#town-tunnel" clipPath="url(#town-tunnel-edge)" />
-          </g>
-        )}
-      </g>
-    );
-  }
   if (id === "car" && (r.stop === 0 || (r.phase === "rest" && r.completed !== 0))) {
     const crossing = crosswalk(route, l);
     const fraction = right || r.stop === null ? 0 : smooth((t - 0.04) * 1.9);
@@ -343,6 +326,21 @@ export function StationEffects(props: Scene) {
         opacity={1 - smooth((fraction - 0.76) / 0.24)}
       >
         <Friend bear />
+      </g>
+    );
+  }
+  if (id === "airplane" && right && r.phase === "move" && !r.reduced) {
+    const pass = clamp((f.u - cloudTime + 0.13) / 0.29);
+    if (pass === 0 || pass === 1) return null;
+    return (
+      <g transform={`translate(${pin.x} ${pin.y}) scale(${pin.scale})`} opacity={0.91 * arc(pass)}>
+        {[-1, 1].map((d) => (
+          <use
+            key={d}
+            href="#leCloud"
+            transform={`translate(${-54 + d * 95 * pass} ${-17 + d * 46 * pass}) scale(.94)`}
+          />
+        ))}
       </g>
     );
   }
@@ -377,7 +375,13 @@ export function StationEffects(props: Scene) {
         <Friend />
       </g>
     );
-  if (id === "motorcycle" && !right) return null;
+  if (id === "motorcycle" && !right)
+    return (
+      <g transform={`translate(${x} ${y}) scale(${dir * s} ${s}) rotate(${f.tilt})`} opacity={pulse}>
+        <path d="M62-84L173-116V-52Z" fill="#fff8a6" opacity=".64" />
+        <circle cx="58" cy="-84" r="13" fill="#fffcd8" />
+      </g>
+    );
   if (id === "locomotive" && !right)
     return <Spray fromX={pin.x} fromY={pin.y - 78 * pin.scale} toX={f.artX - 67 * dir * s} toY={y - 130 * s} t={t} />;
   if (id === "ship" && !right)
@@ -414,14 +418,7 @@ export function StationEffects(props: Scene) {
       </g>
     );
   }
-  if (id === "airplane" && right)
-    return (
-      <g opacity={pulse}>
-        {[-1, 1].map((d) => (
-          <use key={d} href="#leCloud" transform={`translate(${x - 34 + d * t * 146} ${y - 72 + d * 35})`} />
-        ))}
-      </g>
-    );
+  if (id === "airplane" && right) return null;
   if (id === "sailboat" && !right)
     return (
       <g opacity={pulse}>
@@ -521,6 +518,7 @@ export function Trails({ route, r, f }: Scene) {
         </g>
       )}
       {moving &&
+        !(id === "motorcycle" && f.hit.width < f.width * s - 0.01) &&
         route.surface !== "orbit" &&
         route.surface !== "sea" &&
         [-1, 0, 1].map((d) => (

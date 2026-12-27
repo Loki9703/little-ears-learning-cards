@@ -17,8 +17,9 @@ import ExplorerControls, { Icon } from "../valley/ExplorerControls";
 import { VehicleArt } from "./Fleet";
 import { StationEffects, Trails } from "./Interactions";
 import { Scenery } from "./Scenery";
+import { PortalFront } from "./Railway";
 import TownSymbols from "./Symbols";
-import { frame, jumpHeight, tunnelOpacity } from "./frame";
+import { frame, jumpHeight } from "./frame";
 import {
   actProgress,
   advance,
@@ -31,8 +32,10 @@ import {
   depart,
   endpoint,
   landmark,
+  mountainRoad,
   newRide,
   project,
+  railway,
   roadPoint,
   smooth,
   tapVehicle,
@@ -112,9 +115,18 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
       if (dock !== null) {
         const previous = state.target;
         state.target = endpoint(route, next, dock);
+        if (route.id === "train" && dock === 0) state.target.y = previous.y;
+        if (route.id === "motorcycle" && dock === 0 && previous.x > 0.4) state.target.x = mountainRoad(next).after;
         if (route.id === "car" && dock === 0 && previous.x < 0.5) state.target.x = crosswalk(route, next).after;
         if (state.phase === "rest" || state.phase === "act") {
-          state.pos = atStop(route, next, dock, state.target, state.phase === "rest" ? 1 : actProgress(state));
+          state.pos = atStop(
+            route,
+            next,
+            dock,
+            state.target,
+            state.phase === "rest" || state.reduced ? 1 : actProgress(state),
+          );
+          if (route.id === "train" && dock === 1) state.dir = state.pos.y === 1 ? -1 : 1;
         } else if (state.phase === "prepare") {
           state.pos = state.from = endpoint(route, next, 0);
         }
@@ -124,7 +136,10 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
         const pad = (140 * next.size) / next.w;
         for (const key of ["pos", "from", "target"] as const) {
           const p = state[key];
-          state[key] = { ...p, x: Math.max(pad, Math.min(1 - pad, p.x)) };
+          const right = route.id === "train" ? railway(next).approach : 1 - pad;
+          state[key] = { ...p, x: Math.max(pad, Math.min(right, p.x)) };
+          if (route.id === "motorcycle" && (state.phase === "rest" || key === "target"))
+            state[key] = roadPoint(route, next, state[key].x * next.w, 0);
         }
       }
       current.current = state;
@@ -251,6 +266,7 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
     "--barrier": r.completed === 1 ? 1 : r.stop === 1 ? smooth(f.t * 1.4) : 0,
   } as CSSProperties;
   const boat = route.surface === "sea";
+  const track = id === "train" ? railway(l) : null;
   return (
     <div
       className="valley-field town-field"
@@ -277,34 +293,31 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
             <ellipse rx="16" ry={airborne(route) ? 16 : 6} fill="#ffc457" />
           </g>
         )}
-        {!boat && (
-          <ellipse
-            cx={x}
-            cy={id === "airplane" ? project(route, l, endpoint(route, l, 0)).y + 2 : base + 3}
-            rx={f.width * s * 0.49}
-            ry={11 * s}
-            fill="#253243"
-            opacity={
-              id === "airplane"
-                ? 0.24 * Math.max(0, (r.pos.y - 0.48) / 0.5)
-                : airborne(route)
-                  ? 0
-                  : 0.25 - f.pulse * 0.08
-            }
-          />
-        )}
-        <Trails route={route} r={r} l={l} f={f} />
-        <g
-          transform={`translate(${f.artX} ${y}) scale(${dir * s} ${s}) rotate(${tilt} 0 -75)`}
-          opacity={tunnelOpacity(route, r)}
-        >
-          <VehicleArt id={id} pose={pose} />
-        </g>
-        {f.through > 0 && (
-          <g transform={`translate(${f.artX + (x > l.w / 2 ? -l.w : l.w)} ${y}) scale(${s})`}>
-            <VehicleArt id="train" pose={pose} />
+        <g clipPath={track ? "url(#town-rail-window)" : id === "motorcycle" ? "url(#town-road-window)" : undefined}>
+          {!boat && (
+            <ellipse
+              cx={x}
+              cy={id === "airplane" ? project(route, l, endpoint(route, l, 0)).y + 2 : base + 3}
+              rx={f.width * s * 0.49}
+              ry={11 * s}
+              fill="#253243"
+              opacity={
+                id === "airplane"
+                  ? 0.24 * Math.max(0, (r.pos.y - 0.48) / 0.5)
+                  : airborne(route)
+                    ? 0
+                    : 0.25 - f.pulse * 0.08
+              }
+            />
+          )}
+          <Trails route={route} r={r} l={l} f={f} />
+          <g
+            transform={`translate(${f.artX} ${y}) scale(${dir * s} ${s}) rotate(${tilt} 0 ${id === "motorcycle" || id === "skateboard" ? 0 : -75})`}
+          >
+            <VehicleArt id={id} pose={pose} />
           </g>
-        )}
+        </g>
+        {track && <PortalFront l={l} />}
         <StationEffects route={route} r={r} l={l} f={f} />
       </svg>
       {([0, 1] as const).map((side) => {
@@ -315,20 +328,31 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
             ? "乘客已上车"
             : nextAction(route, side, r.aboard || side !== r.source)
           : task;
-        const fieldTop = Math.max(l.top, pin.y - 178 * pin.scale);
-        const fieldBottom = passenger(id) ? doorstep(route, l, side).y + 10 : pin.y + 14 * pin.scale;
+        const cloud = id === "airplane" && side === 1;
+        const landmarkHeight = cloud ? 106 : id === "motorcycle" ? (side ? 230 : 263) : 178;
+        const fieldTop = Math.max(l.top, pin.y - landmarkHeight * pin.scale);
+        const fieldBottom = track
+          ? track.lower + 15 * l.size
+          : passenger(id)
+            ? doorstep(route, l, side).y + 10
+            : pin.y + 14 * pin.scale;
         const fieldY = (fieldTop + fieldBottom) / 2;
         // Keep the sign clear of the windows as a vehicle pulls up. The landmark
         // retains its full hit area even when the sign moves above the roof.
-        const offset = id === "car" && !side ? Math.max(80, 55 / l.scale) : 0;
-        const near = Math.abs(x - pin.x - offset) < (f.width * s) / 2 + 65 / l.scale;
         // Clear the whole jump before takeoff so the sign never trails the rider's face.
         const jumping = id === "skateboard" && r.stop === side;
         const actorTop = jumping ? target.y - (f.height + jumpHeight(side)) * s : y - f.height * s;
+        let offset = 0;
+        if (id === "car" && !side) offset = Math.max(80, 55 / l.scale);
+        if (track && fieldTop - l.top < 49 / l.scale)
+          offset = (side ? -132 : 100) * pin.scale + (side ? -50 : 60) / l.scale;
+        if (jumping && actorTop - l.top < 65 / l.scale) offset = (side ? -1 : 1) * (137 * s + 42 / l.scale);
+        const near = Math.abs(x - pin.x - offset) < (f.width * s) / 2 + (cloud ? 28 : 65) / l.scale;
         const above =
           passenger(id) ||
           route.surface === "work" ||
           route.surface === "rail" ||
+          cloud ||
           (id === "car" && side) ||
           ["truck", "bicycle", "firetruck", "motorcycle", "skateboard", "policecar"].includes(id);
         const labelY = above
@@ -366,7 +390,15 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
         className="valley-actor town-vehicle"
         data-command="actor"
         aria-label={`点${name}，${route.tap}`}
-        style={{ width: f.width * s * l.scale, height: f.height * s * l.scale, left: x * l.scale, top: y * l.scale }}
+        style={{
+          width: f.hit.width * l.scale,
+          height: f.height * s * l.scale,
+          left: f.hit.x * l.scale,
+          top: y * l.scale,
+          ...(f.hit.width < f.width * s - 0.01
+            ? { minWidth: 0, visibility: f.hit.width < 1 ? "hidden" : "visible" }
+            : {}),
+        }}
         onClick={(e) => {
           if (!e.detail) command("actor");
         }}

@@ -860,6 +860,22 @@ test("both fish bubbles respond and rotating mid-gesture keeps the new contact p
   }
 });
 
+test("the fish crosses the arch on one level and clears both pillars before stopping", () => {
+  for (const screen of screens) for (const x of [.05, .45, .55, .95]) for (const depth of [0, 1]) {
+    const view = zooView("fish", screen);
+    const trip = planPlay("fish", view, { x, depth, direction: 1 }, "arch", false);
+    const a = project(view, trip.route.from, true), b = project(view, trip.route.to, true);
+    const u = a.size / 128;
+    assert.ok((b.cx - a.cx) * (x < .5 ? 1 : -1) > a.bodyWidth + 2 * 59 * u);
+    assert.ok(a.base - 128 * u >= view.ceiling - .01 && a.base + 22 * u <= view.floor + .01);
+    const halfway = samplePlay("fish", view, trip, trip.approach.duration + trip.seconds / 2);
+    const fish = project(view, halfway.point, true);
+    assert.ok(Math.abs(fish.cx - (a.cx + b.cx) / 2) < .01);
+    assert.equal(a.base, fish.base);
+    assert.equal(b.base, fish.base);
+  }
+});
+
 test("the horse and turtle lift at the physical middle of the obstacle after turning", () => {
   for (const [slug, trick] of [["horse", "hurdle"], ["turtle", "hill"]]) for (const screen of screens) {
     const view = zooView(slug, screen);

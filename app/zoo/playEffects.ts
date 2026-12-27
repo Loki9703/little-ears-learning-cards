@@ -192,6 +192,26 @@ function farm(back: Brush, c: Brush, slug: PlayAnimal, s: Spot, frame: Box, t: n
   }
 }
 
+// The fish passes in front of the far post and behind the nearer one.
+function stoneArch(c: Brush, near: boolean) {
+  const stones = near
+    ? [[-40, 5], [-42, -15], [-41, -36], [-39, -57], [-35, -78], [-25, -97], [-8, -109]]
+    : [[41, -6], [42, -27], [40, -49], [37, -69], [30, -89], [17, -104], [3, -111]];
+  if (!near) oval(c, 0, 5, 57, 11, "#16597945", -.09);
+  stroke(c, near ? "M-40 5C-46-41-40-94-8-109" : "M41-6C47-57 36-107 3-111",
+    near ? "#375479" : "#294d6c", 26);
+  stones.forEach(([x, y], i) => {
+    const shade = near ? (i % 2 ? "#6e97b7" : "#85abc1") : (i % 2 ? "#477694" : "#58839b");
+    oval(c, x, y, i === 0 ? 17 : 13, 13, shade, i * .4);
+    oval(c, x - 3, y - 6, 7, 3.5, near ? "#c2e4dc" : "#83b6be", -.36);
+  });
+  if (near) {
+    path(c, "M-38 12Q-49 7-46-11Q-35-4-38 12Q-34-7-23-5Q-25 8-38 12", "#29ad88");
+    oval(c, -48, 14, 9, 5, "#44849c");
+    oval(c, -33, 15, 8, 4, "#81b9c2");
+  }
+}
+
 // Transient obstacles stay in the world as the actor travels past them.
 function crossing(back: Brush, c: Brush, view: View, trip: Journey | null, play: PlayStep) {
   if (!isPlayTrip(trip) || !trip.route) return;
@@ -213,19 +233,10 @@ function crossing(back: Brush, c: Brush, view: View, trip: Journey | null, play:
     oval(back, 0, -19, 6, 2.1, "#d79658");
   });
   if (trick === "arch") {
-    const f = hold(t, 0, .16, .82, 1);
-    place(back, x, a.base, u, () => {
-      back.globalAlpha = f;
-      stroke(back, "M-28 0C-42-124 40-125 27 0", "#354971", 28);
-    });
-    place(c, x, a.base, u, () => {
-      c.globalAlpha = f;
-      for (let i = 0; i < 11; i++) {
-        const a = Math.PI * i / 10;
-        const dx = 30 * Math.cos(a), dy = -90 * Math.sin(a);
-        oval(c, dx, dy, 13, 16, i % 2 ? "#6487aa" : "#739bb0", -a);
-        oval(c, dx - 3, dy - 9, 7, 4, "#a6c9cb", -.31);
-      }
+    for (const layer of [back, c]) place(layer, x, a.base, u, () => {
+      layer.globalAlpha = hold(t, 0, .13, .87, 1);
+      layer.scale(b.cx > a.cx ? 1 : -1, 1);
+      stoneArch(layer, layer === c);
     });
   }
 }

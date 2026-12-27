@@ -1,4 +1,5 @@
 import { Crate, Cross } from "./Parts";
+import { ramp } from "./motion";
 import type { Route, Side } from "./routes";
 
 const colors = ["#ff8064", "#ffd25b", "#41b5a5", "#fd705d", "#ffb54a", "#56c6cd", "#f18b52", "#fc817d"];
@@ -175,14 +176,10 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
         </>
       );
     case "山洞":
+    case "大桥":
     case "隧道":
-      return (
-        <g id="town-tunnel">
-          <path d="M-142 0Q-84-228-12-187Q64-206 139 0" fill="#548878" />
-          <path d="M-106 0V-56A106 106 0 0 1 106-56V0" fill="#827765" stroke="#dfbf8c" strokeWidth="10" />
-          <path d="M-75 0V-60A75 75 0 0 1 75-60V0" fill="#343848" stroke="#f3d7af" strokeWidth="9" />
-        </g>
-      );
+      // Drawn with the corresponding rails or road in Scenery.
+      return null;
     case "沙堆":
       return (
         <>
@@ -220,8 +217,8 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
     case "云朵":
       return (
         <g>
-          <use href="#leCloud" transform="translate(-83 -12) scale(1.67)" />
-          <circle cy="-79" r="38" fill="none" stroke="#ffd153" strokeWidth="9" strokeDasharray="14 7" />
+          <use href="#leCloud" transform="translate(-74 -7) scale(1.48)" />
+          <path d="M-83-61l4-11 4 11 11 4-11 4-4 11-4-11-11-4ZM83-89l3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" fill="#ffde6a" />
         </g>
       );
     case "跑道":
@@ -266,13 +263,11 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
       );
     case "山顶":
       return (
-        <>
+        <g transform="translate(0 -44) scale(1 .8)">
           <path d="M-137 1L-33-178L-7-187L11-182L130 1" fill="#668aa5" />
           <path d="M-73-109L-30-183Q-9-204 10-184L67-93L16-122L-11-100L-36-134" fill="#effcf9" />
           <path d="M-7-173V-223L42-210L-7-191" fill="#ed6246" stroke="#a75349" strokeWidth="4" />
-          <path d="M-260 96Q-179 0-89 0H160V99H-260Z" fill="#769b72" />
-          <path d="M-260 96Q-179 0-89 0H160" fill="none" stroke="#fce2a2" strokeWidth="12" />
-        </>
+        </g>
       );
     case "停机坪":
       return (
@@ -307,7 +302,6 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
         </>
       );
     case "码头":
-    case "大桥":
       return (
         <>
           <path d="M-100 15V-63H100V15M-57-60V8M57-60V8" stroke="#965c42" strokeWidth="13" fill="none" />
@@ -363,9 +357,14 @@ export function Landmark({ route, side }: { route: Route; side: Side }) {
     case "弧形坡":
       return (
         <g transform={`scale(${side ? 1 : -1} 1)`}>
-          <path d="M-213 0Q-167-10-124-53H58V0Z" fill="#749ac1" stroke="#fff0bd" strokeWidth="7" />
           <path
-            d="M-113-11L-92-36M-70-11L-49-36M-27-11L-6-36M16-11L37-36"
+            d={`M${-ramp.foot} 0c30 0 60 ${-ramp.height} ${ramp.foot - ramp.lip} ${-ramp.height}H108V0Z`}
+            fill="#749ac1"
+            stroke="#fff0bd"
+            strokeWidth="7"
+          />
+          <path
+            d="M-113-11L-92-36M-70-11L-49-36M-27-11L-6-36M16-11L37-36M59-11L80-36"
             fill="none"
             stroke="#ff9179"
             strokeWidth="11"
