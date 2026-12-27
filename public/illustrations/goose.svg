@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<title>大白鹅</title>
+<g>
+<defs>
+<linearGradient id="goose-wing" x2="0" y2="1">
+<stop stop-color="#FFFFFF">
+</stop>
+<stop offset="1" stop-color="#DEEFFB">
+</stop>
+</linearGradient>
+<linearGradient id="goose-down" x2="0" y2="1">
+<stop stop-color="#FFF">
+</stop>
+<stop offset="1" stop-color="#FFF9E9">
+</stop>
+</linearGradient>
+<linearGradient id="goose-bill" x2="0" y2="1">
+<stop stop-color="#FF5A29">
+</stop>
+<stop offset=".41" stop-color="#FF8424">
+</stop>
+<stop offset=".65" stop-color="#FFB12D">
+</stop>
+<stop offset="1" stop-color="#FF7D1B">
+</stop>
+</linearGradient>
+<path id="goose" d="M16 21C16 11 23 4 35 4 46 4 53 11 53 23 53 36 44 45 46 54 48 65 59 64 74 64 95 64 104 71 116 71 114 94 95 109 65 109 38 109 19 99 19 80 19 63 34 52 34 40 34 34 16 38 16 21Z">
+</path>
+<clipPath id="goose-clip">
+<use href="#goose">
+</use>
+</clipPath>
+</defs>
+<g transform="translate(88 97) rotate(0) scale(1 1)">
+<g>
+<path fill="#D94820" d="M-6 0H4L3 14Q10 20 5 23L-5 24Q-12 28-18 24Q-31 26-23 20L-6 14Z">
+</path>
+<path fill="#F76D26" d="M-4 3H2L1 14Q7 18 6 21Q5 23-5 22Q-12 26-17 22Q-31 25-20 20L-3 14Z">
+</path>
+<path fill="none" stroke="#E55B1E" stroke-width="1.4" stroke-linecap="round" d="M-17 23L-8 18M-5 23L-2 18">
+</path>
+<path fill="none" stroke="#FFBE59" stroke-width="1.2" stroke-linecap="round" d="M-19 21L-14 19">
+</path>
+</g>
+</g>
+<g transform="translate(50 101) rotate(0) scale(1 1)">
+<g>
+<path fill="#D94820" d="M-6 0H4L3 14Q10 20 5 23L-5 24Q-12 28-18 24Q-31 26-23 20L-6 14Z">
+</path>
+<path fill="#FF8B2D" d="M-4 3H2L1 14Q7 18 6 21Q5 23-5 22Q-12 26-17 22Q-31 25-20 20L-3 14Z">
+</path>
+<path fill="none" stroke="#E55B1E" stroke-width="1.4" stroke-linecap="round" d="M-17 23L-8 18M-5 23L-2 18">
+</path>
+<path fill="none" stroke="#FFBE59" stroke-width="1.2" stroke-linecap="round" d="M-19 21L-14 19">
+</path>
+</g>
+</g>
+<g transform="translate(94 78) rotate(0) scale(1 1)">
+<g>
+<path fill="#CDE5F7" stroke="#94BFDC" stroke-width="1" stroke-linejoin="round" d="M-5-9Q12-9 28-21Q34-24 30-13Q29-10 25-7Q35-12 30-3Q23 9 1 13Z">
+</path>
+<path fill="#FFF" d="M-1-7Q15-10 29-20Q27-10 14-4L25-7Q19 1 1 3Z">
+</path>
+</g>
+</g>
+<g transform="translate(62 79) rotate(0) scale(-1 1)">
+<g transform="scale(0)">
+<path fill="#C0DDF2" stroke="#91BBD9" stroke-width=".95" stroke-linejoin="round" d="M-9-2C-4-18 14-16 29-12Q45-8 58-16Q65-19 61-9Q59-4 51 1Q60-1 53 6Q49 11 38 12Q43 14 35 17C14 24-17 16-9-2Z">
+</path>
+<path fill="#E2F0FB" d="M-8 0C-8-14 11-16 26-12Q47-6 61-16Q60-6 43 1L53-1Q47 7 29 9L38 10C21 19-10 13-8 0Z">
+</path>
+<path fill="#FFF" d="M-5-2C-2-15 13-14 26-10Q41-6 49-9Q45-3 30-2Q33 0 40-1Q34 4 19 3L26 5C12 12-7 7-5-2Z">
+</path>
+<path fill="none" stroke="#D6EBF7" stroke-width="1.7" stroke-linecap="round" d="M4-3Q8 1 13-3M13 2Q18 5 23 1M19-6Q22-3 27-5">
+</path>
+</g>
+</g>
+<use href="#goose" fill="#C7E2F5" stroke="#93BFD9" stroke-width="1.15">
+</use>
+<g clip-path="url(#goose-clip)">
+<use href="#goose" transform="translate(-2 -2)" fill="#E1F1FC">
+</use>
+<use href="#goose" transform="translate(-4 -6)" fill="url(#goose-down)">
+</use>
+</g>
+<g transform="translate(57 79) rotate(0) scale(1 1)">
+<g>
+<g transform="translate(0 0) rotate(0) scale(1 1)">
+<g>
+<path fill="#B6D6EE" stroke="#91BBD9" stroke-width=".95" stroke-linejoin="round" d="M-9-2C-4-18 14-16 29-12Q45-8 58-16Q65-19 61-9Q59-4 51 1Q60-1 53 6Q49 11 38 12Q43 14 35 17C14 24-17 16-9-2Z">
+</path>
+<path fill="url(#goose-wing)" d="M-8 0C-8-14 11-16 26-12Q47-6 61-16Q60-6 43 1L53-1Q47 7 29 9L38 10C21 19-10 13-8 0Z">
+</path>
+<path fill="#FFF" d="M-5-2C-2-15 13-14 26-10Q41-6 49-9Q45-3 30-2Q33 0 40-1Q34 4 19 3L26 5C12 12-7 7-5-2Z">
+</path>
+<path fill="none" stroke="#D6EBF7" stroke-width="1.7" stroke-linecap="round" d="M4-3Q8 1 13-3M13 2Q18 5 23 1M19-6Q22-3 27-5">
+</path>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(34 21)">
+<g>
+<g transform="rotate(0) scale(1 1)">
+<g transform="translate(-10 -1) rotate(0) scale(-1 1)">
+<g transform="scale(0)">
+<ellipse cx="3.4" cy="7.4" rx="3.8" ry="2.25" fill="#FFA38E">
+</ellipse>
+<g transform="translate(0 0) scale(0.85)">
+<g>
+<ellipse fill="#392224" rx="5.7" ry="6.6">
+</ellipse>
+<path fill="#945030" d="M-4 2Q0 5 4 2C3 7-3 7-4 2Z">
+</path>
+<circle cx="-1.7" cy="-2.4" r="1.9" fill="white">
+</circle>
+<circle cx="2" cy="1.1" r=".85" fill="#FFEABD">
+</circle>
+</g>
+<g transform="scale(0)">
+<path d="M-4.6 1Q0-3.6 4.6 1" fill="none" stroke="#392224" stroke-width="2.1" stroke-linecap="round">
+</path>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(0 -1) rotate(0) scale(1 1)">
+<g>
+<ellipse cx="3.4" cy="7.4" rx="3.8" ry="2.25" fill="#FFA38E">
+</ellipse>
+<g transform="translate(0 0) scale(0.85)">
+<g>
+<ellipse fill="#392224" rx="5.7" ry="6.6">
+</ellipse>
+<path fill="#945030" d="M-4 2Q0 5 4 2C3 7-3 7-4 2Z">
+</path>
+<circle cx="-1.7" cy="-2.4" r="1.9" fill="white">
+</circle>
+<circle cx="2" cy="1.1" r=".85" fill="#FFEABD">
+</circle>
+</g>
+<g transform="scale(0)">
+<path d="M-4.6 1Q0-3.6 4.6 1" fill="none" stroke="#392224" stroke-width="2.1" stroke-linecap="round">
+</path>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(-20 4) rotate(0) scale(1 1)">
+<g>
+<g transform="translate(0 0) rotate(0) scale(1 1)">
+<g>
+<path fill="#F56722" d="M-11 0Q0-1 10-2C10 6 5 9-4 8Q-12 7-11 0Z">
+</path>
+<path fill="#893527" d="M-11 0Q1-1 10-2Q7 9-5 6Q-10 5-11 0Z">
+</path>
+<path fill="#FF8B79" d="M-5 6Q-2 3 3 5Q0 7-5 6Z">
+</path>
+</g>
+</g>
+<path fill="url(#goose-bill)" d="M-12 2C-13 -2 -4.7 -5 0 -10.5 -1 -14 1 -17.6 5.2 -17.6 9 -17.6 11.4 -15.1 10 -11.1 9 -8 8 -5 12 -3 8 2 -11 6 -12 2Z">
+</path>
+<g transform="translate(0 0) rotate(0) scale(1 1)">
+<g>
+<path fill="#F56A1D" d="M0-10.5Q4-9 10-11.5Q9-9 9-7Q5-9.7 0-10.5Z">
+</path>
+<path fill="#FFD579" d="M1.2-13C1.3-15.7 4.4-17.2 6-16Q6.7-15.5 4.9-14.9Q3.7-14.7 2.6-12.8Q1.1-12 1.2-13Z">
+</path>
+<path fill="#FFE28A" d="M-10-1Q-8-5-4-6L-7-2Q-12 2-10-1Z">
+</path>
+<ellipse cx="1" cy="-4.5" rx="2.25" ry="1.2" transform="rotate(-26 1 -4.5)" fill="#BC471D">
+</ellipse>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+</svg>
