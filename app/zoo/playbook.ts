@@ -55,7 +55,7 @@ export const playbook: Record<PlayAnimal, Card> = {
   lion: row("mane", "bow", "yawn", "树荫"),
   monkey: row("swing", "peel", "hello", "树藤", "swing"),
   bear: { taps: choices.bear, prop: "花丛", response: "sniff" },
-  panda: { taps: choices.panda, prop: "竹叶", response: "roll" },
+  panda: { taps: choices.panda, prop: "竹叶", response: "eat" },
 };
 
 export const isTrick = (action: Action): action is Trick => Object.hasOwn(tricks, action);

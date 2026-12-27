@@ -2,7 +2,8 @@ import { shoreline } from "./motion";
 
 // Render the three planes once per resize. Only their transforms change while walking.
 type Paint = string | CanvasGradient;
-export function paintLandscape(layers: HTMLCanvasElement[], w: number, h: number, night: boolean) {
+export function paintLandscape(layers: HTMLCanvasElement[], w: number, h: number, night: boolean,
+  shallows?: { base: number; size: number }) {
   const C = (day: string, dusk: string) => night ? dusk : day;
   const px = Math.min(2, window.devicePixelRatio || 1, 2048 / (w * 1.08), 2048 / h), X = w * 1.08 / 1000, Y = h / 630;
   const waterline = h * shoreline(w, h);
@@ -234,6 +235,24 @@ export function paintLandscape(layers: HTMLCanvasElement[], w: number, h: number
   rock(862, 389, .46);
   fern(60, 408, .78, true);
   fern(975, 413, .98, true);
+  if (shallows) {
+    // Extend the lagoon to the foot line, including on very short screens.
+    ctx.save();
+    ctx.setTransform(px, 0, 0, px, .04 * w * px, 0);
+    const y = shallows.base + .06 * shallows.size;
+    const shore = waterline * .962;
+    const inlet = `M${.19*w} ${shore} Q${.24*w} ${y} ${.32*w} ${y}
+      C${.46*w} ${y} ${.54*w} ${y-.035*shallows.size} ${.68*w} ${y}
+      Q${.77*w} ${y} ${.81*w} ${shore}`;
+    line(inlet, C("#ffe4a4", "#a8916e"), 8);
+    path(inlet, grad(shore, y, C("#94dfce", "#526f86"), C("#56c5c8", "#416a83"), C("#abedda", "#678b9a")));
+    line(inlet, C("#f3ffdf", "#accccf"), 2);
+    for (let i = 0; i < 14; i++) {
+      oval(w * (.29 + ((i * 7) % 15) * .03), shore + (y - shore) * (.1 + .57 * random()),
+        w * (.005 + .018 * random()), 1.1, C("#e3ffeda6", "#c7ffff70"));
+    }
+    ctx.restore();
+  }
   // Ferns nearest the viewer.
   layer(2);
   path("M-10 513 Q43 543 115 581 Q149 595 318 614 Q585 652 802 602 Q910 573 1010 510 L1010 650 H-10Z", C("#589343", "#244c42"));

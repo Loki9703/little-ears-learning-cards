@@ -68,7 +68,9 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
     onPlay();
   };
   const tapActor = (point?: Press) => {
-    if (!zoo) return call(point);
+    // A dinosaur can answer without abandoning its current destination.
+    // The name button still recalls it, including when sound is muted.
+    if (!zoo) return speakerOn ? onPlay() : call(point);
     const hit = typeof point?.hit === "object" ? point.hit : undefined;
     // Props use the same action playlist but shouldn't speak for the animal.
     if (hit) onStop();
@@ -129,7 +131,8 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
           <span key={color} className="valley-actor" data-scarf={color} aria-hidden="true">{children}</span>
         ))}
         {zoo && <span id="zoo-play-hint" className="sr-only">{speakerOn && `点${item.name}听它打招呼。`}{animal
-          ? `点${playbook[animal].prop}让${item.name}${actionLabel(animal, playbook[animal].response)}，点下方的名字听声音`
+          ? (animal === "bee" ? "点大花让小蜜蜂采花蜜，" : "") +
+            `点${playbook[animal].prop}让${item.name}${actionLabel(animal, playbook[animal].response)}，点下方的名字听声音`
           : "点蝴蝶让它飞回鹅嘴上，点下方的大白鹅名字听声音"}</span>}
         <canvas className="valley-effects" aria-hidden="true" />
         <canvas className="valley-plane" aria-hidden="true" />

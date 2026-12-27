@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ease, type Fruit } from "./garden";
+import { ease, grapeSites, type Fruit } from "./garden";
 
 const paint = {
   gold: ["#fff583", "#ffcc28", "#f58b13"],
@@ -100,17 +100,6 @@ export function Berry({ kind }: { kind: "blue" | "grape" | "cherry" }) {
     </>
   );
 }
-export const grapeSites = [
-  [-26, -13],
-  [1, -20],
-  [25, -12],
-  [-13, -3],
-  [14, 1],
-  [-20, 12],
-  [19, 15],
-  [1, 18],
-  [0, 34],
-];
 export const blueSites = [
   [0, -16],
   [-20, 7],

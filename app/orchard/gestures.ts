@@ -1,4 +1,19 @@
-import { unit, type Fruit, type Point } from "./garden";
+import { grapeRise, grapeSites, unit, type Fruit, type Point } from "./garden";
+
+export function grapeAt({ x, y }: Point, picked: number[] = []) {
+  const rise = grapeRise(picked.length / grapeSites.length);
+  // Include empty sites in the nearest-point search so a repeat tap in a
+  // gap cannot pluck the neighbouring berry behind it.
+  let index = -1, radius = 18;
+  grapeSites.forEach(([gx, gy], i) => {
+    const d = Math.hypot(x - gx, y + rise - gy);
+    if (d < radius) {
+      index = i;
+      radius = d;
+    }
+  });
+  return picked.includes(index) ? -1 : index;
+}
 
 type Motion = "down" | "up" | "across" | "open" | "rub" | "turn" | "hold" | "berries";
 type Gesture = readonly [Motion, string, number, number];
@@ -16,7 +31,7 @@ export function gesture(id: Fruit, work: number): Gesture {
     case "strawberry":
       return ["rub", "来回洗一洗", 1, 190];
     case "grape":
-      return ["berries", "点一点摘葡萄", 1, 9];
+      return ["berries", "点一点摘葡萄", 1, grapeSites.length];
     case "pear":
       return ["down", "往下压榨汁", Math.min(1, (Math.floor(work * 2) + 1) / 2), 53];
     case "peach":
@@ -60,7 +75,7 @@ export function strokeAt(id: Fruit, trace: Stroke, pt: Point, ms: number) {
       n = Math.abs(dx);
       break;
     case "open":
-      n = Math.max(0, Math.abs(pt.x) - Math.abs(start.x), Math.abs(dx) * 0.8);
+      n = Math.abs(start.x) < 8 ? Math.abs(dx) : dx * Math.sign(start.x);
       break;
     case "down":
       n = dy;
@@ -74,21 +89,24 @@ export function strokeAt(id: Fruit, trace: Stroke, pt: Point, ms: number) {
     case "turn": {
       const cross = last.x * pt.y - last.y * pt.x,
         dot = last.x * pt.x + last.y * pt.y;
-      n = trace.distance + Math.min(Math.abs(Math.atan2(cross, dot)), lengthMoved / 16);
+      // Crossing the centre along a straight line is not a half turn.
+      n = trace.distance;
+      if (dot >= 0 && Math.min(Math.hypot(last.x, last.y), Math.hypot(pt.x, pt.y)) > 8)
+        n += Math.min(Math.abs(Math.atan2(cross, dot)), lengthMoved / 16);
       break;
     }
     case "hold":
       n = Math.max(0, ms - 140);
       break;
     case "berries":
-      n = 1 + Math.floor((trace.distance + lengthMoved) / 32);
+      n = 1;
       break;
   }
-  trace.distance = motion === "berries" ? trace.distance + lengthMoved : n;
+  trace.distance = n;
   trace.last = pt;
   const next =
     motion === "berries"
-      ? unit((Math.round(work * 9) + n) / 9)
+      ? unit((Math.round(work * length) + n) / length)
       : Math.min(limit, work + Math.max(limit - work, 0.32) * unit(n / length));
   return limit - next < 0.018 ? limit : Math.max(work, next);
 }

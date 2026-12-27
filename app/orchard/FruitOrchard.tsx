@@ -13,13 +13,14 @@ import { useChime } from "../valley/useChime";
 import type { ExplorerProps } from "../valley/Explorer";
 import ExplorerControls, { Icon } from "../valley/ExplorerControls";
 import PlaySymbols from "../town/Symbols";
-import { FruitColors, Whole, grapeSites } from "./FruitArt";
+import { FruitColors, Whole } from "./FruitArt";
 import { gardenFor, orchardLayout, slots, type Point, type Slot } from "./garden";
 import {
   actionText,
   drop,
   fresh,
   interact,
+  nearPlate,
   running,
   tick,
   duration,
@@ -28,7 +29,7 @@ import {
   type Harvest,
 } from "./harvest";
 import Picnic, { type Drag } from "./Picnic";
-import { gesture, strokeAt, type Stroke } from "./gestures";
+import { gesture, grapeAt, strokeAt, type Stroke } from "./gestures";
 import "./orchard.css";
 
 type Props = Omit<ExplorerProps, "player" | "onExit"> & { navigation: ReactNode };
@@ -173,8 +174,9 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
   const relative = (pt: Point) => ({ x: (pt.x - l.bowl.x) / l.basket.s, y: (pt.y - l.bowl.y) / l.basket.s });
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0) return;
-    const hit = (e.target as Element).closest("button")?.dataset.hit;
-    const start = relative(localPoint(e));
+    const point = localPoint(e);
+    const hit = (e.target as Element).closest("button")?.dataset.hit ?? (nearPlate(point, l) ? "share" : undefined);
+    const start = relative(point);
     const p: Press = {
       x: e.clientX,
       y: e.clientY,
@@ -208,6 +210,12 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
     p.moved = true;
     const point = localPoint(e);
     if (p.stroke) {
+      if (g.id === "grape") return;
+      if (g.id === "lemon" && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 36) {
+        finishStroke(p.value);
+        cancel();
+        return;
+      }
       p.value = Math.max(p.value, strokeAt(g.id, p.stroke, relative(point), performance.now() - p.stamp));
       setScrub(p.value);
     } else if (p.hit && p.hit !== "share" && (p.hit !== "next" || game.phase === "ready")) {
@@ -215,12 +223,16 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       setDrag(p.drag);
     }
   }
+  function finishStroke(amount: number, picked = game.picked) {
+    setGame({ ...game, phase: amount >= 0.999 ? "ready" : "whole", picked, work: amount, elapsed: 0, demo: false });
+  }
   function up(e: PointerEvent<HTMLDivElement>) {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
     if (Math.hypot(dx, dy) >= 6) move(e);
+    if (!press.current) return;
     cancel();
     if (!p.hit) {
       if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy))
@@ -231,23 +243,18 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       enableAudio();
       const { slot, point, bite } = p.drag;
       setGame((prev) => drop(prev, slot, point, l, bite));
-    } else if (p.stroke && (p.moved || p.value > game.work || g.id === "grape")) {
-      const amount = g.id === "grape" ? Math.max(p.value, Math.min(1, (Math.round(game.work * 9) + 1) / 9)) : p.value;
+    } else if (p.stroke) {
+      // The action button can demonstrate a whole recipe. On the board only
+      // advance by what the child actually did, even on a very short press.
       let picked = game.picked;
       if (g.id === "grape") {
-        const { x, y } = p.stroke.start;
-        const distances = grapeSites.map(([gx, gy], i) => ({
-          i,
-          d: Math.hypot(x - gx, y + 6 + (game.work > 0 ? 74 : 0) - gy),
-        }));
-        const order = distances
-          .sort((a, b) => a.d - b.d)
-          .map((v) => v.i)
-          .filter((i) => !picked?.includes(i));
-        picked = [...(picked ?? []), ...order].slice(0, Math.round(amount * grapeSites.length));
+        const i = grapeAt(p.stroke.start, picked);
+        if (i < 0) return;
+        picked = [...(picked ?? []), i];
+        p.value = strokeAt(g.id, p.stroke, p.stroke.start, 0);
       }
-      setGame({ ...game, phase: amount >= 0.999 ? "ready" : "whole", picked, work: amount, elapsed: 0, demo: false });
-    } else act(p.hit === "next" || p.hit === "share" ? p.hit : (Number(p.hit) as Slot));
+      finishStroke(p.value, picked);
+    } else if (!p.moved) act(p.hit === "next" || p.hit === "share" ? p.hit : (Number(p.hit) as Slot));
   }
   function hit(cmd: Command, label: string, pos: Point, w: number, h: number) {
     const style: CSSProperties = {

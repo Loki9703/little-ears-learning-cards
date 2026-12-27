@@ -6,7 +6,7 @@ import type { bindZooFigure } from "./figure";
 import { monkeyTree } from "./monkey";
 import { bloom, lily, oval, path, place, stroke, type Brush } from "./paint";
 import { isPlayTrip, sceneSpots, type PlayStep, type Spot } from "./play";
-import { arc, blend, hold, isPlayStep } from "./playPose";
+import { arc, blend, fetchFacing, hold, isPlayStep } from "./playPose";
 import { playbook, type PlayAnimal } from "./playbook";
 import { apple, box, boxOpening, bubble, bush, grass, hive, leaf, nest, notes, pool, tree } from "./toys";
 
@@ -15,25 +15,41 @@ type Figure = ReturnType<ReturnType<typeof bindZooFigure>["draw"]>;
 const tau = Math.PI * 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function fetchBall(c: Brush, s: Spot, frame: Box, play: PlayStep | null, view: View, trip: Journey | null) {
+function dogBall(c: Brush, s: Spot, frame: Box, step: Step | null, view: View, trip: Journey | null) {
   let { x, y } = s;
   const r = s.radius, u = frame.size / 128;
-  let spin = 0;
-  if (play?.trick === "fetch" && isPlayTrip(trip)) {
-    const { t, approach } = play;
+  let spin = 0, ground = s.y + r;
+  if (isPlayStep(step) && step.trick === "fetch" && isPlayTrip(trip)) {
+    const { t, approach } = step;
+    if (trip.ballOrigin) {
+      x = trip.ballOrigin.x * view.width;
+      ground = trip.ballOrigin.y * view.height + r;
+    }
     const end = project(view, trip.approach.to, false);
     const roll = blend(approach, 0, .65);
-    const carry = hold(t, .025, .155, .76, .9);
-    const drop = blend(t, .87, 1);
-    const facing = Math.sin((1 - 2 * blend(t, .17, .32)) * Math.PI / 2);
+    const carry = hold(t, .025, .155, .8, .94);
+    const drop = blend(t, .82, 1);
+    const facing = Math.sin(fetchFacing(t) * Math.PI / 2);
     const grip = frame.cx + u * 46 * facing;
     const pickup = end.cx + u * 46;
     x = mix(mix(x, pickup, roll), grip, carry);
     if (t > .7) x = mix(grip, s.x, drop);
-    y = mix(y - Math.abs(Math.sin(roll * tau)) * r * 1.5, frame.base - u * (54 - 4 * Math.abs(facing)), carry);
+    ground = t > 0 ? frame.base : mix(ground, end.base, roll);
+    y = mix(ground - r - Math.abs(Math.sin(roll * tau)) * r * 1.5, frame.base - u * (54 - 4 * Math.abs(facing)), carry);
     spin = roll * tau - drop * 2;
+  } else if (step?.action && trip) {
+    // Chase the ball already on the field, then bat it back to its resting spot.
+    const t = step.action, side = trip.to.direction;
+    const roll = blend(t, 0, .79), active = hold(t, 0, .17, .8, 1);
+    const reach = frame.size * (.5 - .22 * blend(t, .53, .75));
+    const lead = frame.cx + side * (reach + r * Math.sin(roll * Math.PI));
+    x = mix(s.x, Math.max(r, Math.min(view.width - r, lead)), active);
+    ground = mix(ground, frame.base, active);
+    const bounce = (1 - roll) * Math.abs(Math.sin(roll * Math.PI * 3)) + .42 * arc(t, .8, 1);
+    y = ground - r - bounce * r * 2.1;
+    spin = (x - s.x) / r;
   }
-  oval(c, x, s.y + r, r, r * .23, "#5a402b44");
+  oval(c, x, ground, r, r * .23, "#5a402b44");
   place(c, x, y, r / 13, () => ball(c, false, spin));
   Object.assign(s, { x, y });
 }
@@ -295,8 +311,7 @@ export function drawPlay(back: Brush, c: Brush, slug: PlayAnimal, view: View, fr
   const cub = step as CubStep | null;
   switch (slug) {
     case "dog":
-      if (step?.action) return [];
-      fetchBall(c, s, frame, play, view, trip);
+      dogBall(c, s, frame, step, view, trip);
       break;
     case "cat": {
       // Keep the inside behind the kitten so its face peeks over the front rim.
@@ -308,11 +323,11 @@ export function drawPlay(back: Brush, c: Brush, slug: PlayAnimal, view: View, fr
     case "frog": frogScene(back, c, frame, spots, play, time); break;
     case "elephant": elephantScene(c, frame, s, sample, play); break;
     case "fish": {
-      const burst = play?.trick === "bubbles" ? play.progress : 0;
-      const f = 1 - hold(burst, 0, .074, .7, 1);
+      const f = 1 - hold(t, 0, .074, .7, 1);
       bubble(c, s.x, s.y, s.radius * f);
-      bubble(c, s.x + s.radius, s.y - s.radius * 1.3, s.radius * .46 * f);
-      const pop = arc(burst, 0, .18);
+      if (s.companion) bubble(c, s.companion.x, s.companion.y, s.companion.radius * f);
+      if (f < .15) spots.length = 0;
+      const pop = arc(t, 0, .18);
       for (let i = 0; i < 8; i++) {
         const r = s.radius * (1 + pop * .75);
         oval(c, s.x + r * Math.cos(i * tau / 8), s.y + r * Math.sin(i * tau / 8), 2 * pop, 3 * pop, "#c6fffb", i);
@@ -378,15 +393,18 @@ export function drawPlay(back: Brush, c: Brush, slug: PlayAnimal, view: View, fr
       break;
     }
     case "panda": {
-      const roll = cub?.gesture === "roll" && trip?.to.depth === s.stop.depth ? cub.action : 0;
-      const f = hold(roll, 0, .67, .88, 1);
-      const x = s.x + 12 * u * Math.sin(roll * 12);
-      Object.assign(s, { x, y: s.y + 64 * u * f });
-      place(c, x, s.y, u, () => {
-        leaf(c, 0, 0, -.76, 1.43);
-        leaf(c, -13, -3, -1.65, 1.09);
-        leaf(c, 7, 8, -.21, 1.16);
-      }, f * 1.54);
+      const eat = cub?.gesture === "eat" ? cub.action : 0;
+      const take = hold(eat, .015, .22, .84, 1);
+      place(back, s.x, s.y, u, () => {
+        oval(back, 3, 64, 18, 4, "#284b3559");
+        stroke(back, "M3 64L0 0", "#588245", 7);
+        stroke(back, "M-2 51H6M-3 29H5M-4 9H4", "#bbe080", 2);
+        leaf(back, 11, 16, -.38);
+        leaf(back, 0, 0, -.86, 1.43);
+      });
+      // The sprig bends toward the paws as the existing feeding pose takes over.
+      leaf(c, s.x - (12 + 25 * take) * u, s.y + 8 * take * u, -2.5, 1.12 * u * (1 - take));
+      break;
       break;
     }
   }

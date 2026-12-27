@@ -9,6 +9,7 @@ export const blend = (t: number, a: number, b: number) => {
 };
 export const hold = (t: number, a: number, b: number, c: number, d: number) => blend(t, a, b) - blend(t, c, d);
 export const arc = (t: number, a: number, b: number) => Math.sin(Math.PI * clamp((t - a) / (b - a)));
+export const fetchFacing = (t: number) => 1 - 2 * blend(t, .17, .32);
 
 const tau = Math.PI * 2;
 export function hideDepth({ trick, t }: PlayStep) {
@@ -51,7 +52,8 @@ export function posePlay(p: PetPose, step: PlayStep) {
     case "fetch":
       p.lean = -.23 * (arc(t, 0, .23) + arc(t, .74, .94));
       p.tail += .12 * beat(5); p.mouth = 0;
-      p.gaze = 1 - 2 * blend(t, .17, .32) + blend(t, .87, .98);
+      p.turn = (fetchFacing(t) + 1) / 2;
+      p.gaze = fetchFacing(t) + blend(t, .87, .98);
       p.heading = p.gaze - .54 * blend(t, .87, .98);
       break;
     case "stretch":
@@ -154,10 +156,14 @@ export function posePlay(p: PetPose, step: PlayStep) {
       p.footAY = p.footBY = -.13 * e; p.tail *= 1 - e;
       p.headLift = -.07 * e; p.travelY = -.055 * e; close(e);
       break;
-    case "hurdle":
-      p.travelY -= .26 * arc(t, .27, .74); p.lean = .21 * (arc(t, .2, .5) - arc(t, .5, .8));
-      p.footAY -= .12 * arc(t, .22, .6); p.footBY -= .12 * arc(t, .4, .75);
+    case "hurdle": {
+      // A turn at the start changes the time of contact. Lift the front
+      // hooves first, with the belly highest directly over the stump.
+      const x = step.along;
+      p.travelY -= .29 * arc(x, .12, .88); p.lean = .21 * (arc(x, .08, .5) - arc(x, .5, .92));
+      p.footAY -= .12 * arc(x, .09, .6); p.footBY -= .12 * arc(x, .4, .91);
       break;
+    }
     case "flag":
       p.tail += .195 * beat(2) * e; p.head -= .14 * arc(t, .15, .82);
       break;
@@ -174,8 +180,9 @@ export function posePlay(p: PetPose, step: PlayStep) {
       p.tail += .05 * beat(3) * e; p.earLift = e * (1 + .26 * beat(4));
       break;
     case "hill":
-      p.travelY = -.125 * Math.sin(Math.PI * blend(t, .06, .94));
-      p.lean = .13 * beat(1) * e;
+      // The hill is the quadratic curve from (0,1) through (.5,-42) to (1,1).
+      p.travelY = -86 * step.along * (1 - step.along) / 128;
+      p.lean = .13 * Math.sin(step.along * tau);
       break;
     case "sun":
       p.feet = -.083 * e; p.footBX = .083 * e; p.headLift += .033 * e;

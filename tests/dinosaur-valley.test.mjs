@@ -64,6 +64,54 @@ test("each special motion has its own choreography and yields to call lip sync",
   assert.equal(signatures.size, 20);
 });
 
+test("edge performances face into the clearing and reserve space before the gesture", () => {
+  for (const view of screens) for (const direction of [-1, 1]) {
+    const from = { x: direction < 0 ? 0 : 1, depth: 0, direction };
+    for (const slug of ["iguanodon", "hadrosaurus", "therizinosaurus", "brachiosaurus", "stegosaurus", "ankylosaurus"]) {
+      const trip = planJourney(slug, view, from, "perform", near, false);
+      assert.equal(trip.to.direction, ["stegosaurus", "ankylosaurus"].includes(slug) ? direction : -direction);
+    }
+    for (const [slug, clearance] of [["deinonychus", .17], ["pachycephalosaurus", .26], ["brachiosaurus", .14]]) {
+      const trip = planJourney(slug, view, from, "perform", near, false);
+      const setup = trip.setup?.duration ?? 0;
+      const at = t => sampleJourney(slug, trip, setup + performances[slug].seconds * t);
+      if (setup) {
+        const before = sampleJourney(slug, trip, setup - .0001);
+        assert.equal(before.action, 0);
+        assert.ok(Math.abs(at(0).point.depth - before.point.depth) < .0001);
+      }
+      const box = project(view, at(.505).point, false);
+      assert.ok(box.top >= view.ceiling + clearance * box.size - .01);
+      assert.ok(Math.abs(at(.505).action - .505) < .0001);
+      if (slug === "deinonychus") {
+        assert.equal(at(.24).point.depth, at(.81).point.depth);
+        const { lift, pose } = valleyPose(slug, 0, at(.505));
+        assert.ok(lift > .14 && pose.footAY < 0 && pose.footBY < 0);
+      }
+    }
+  }
+});
+
+test("spinosaurus reaches the shallow water and plants its feet before splashing", async () => {
+  const { drawEffects } = await vite.ssrLoadModule("/app/valley/effects.ts");
+  for (const view of screens) for (const x of [.1, .9]) {
+    const trip = planJourney("spinosaurus", view, { ...near, x }, "perform", near, false);
+    assert.equal(trip.to.depth, 0);
+    assert.ok(trip.to.x >= .31 && trip.to.x <= .69);
+    for (const t of [.23, .375, .42, .58, .83]) {
+      const time = trip.duration * t;
+      const step = sampleJourney("spinosaurus", trip, time);
+      const box = project(view, step.point, false);
+      const { pose, lift, tilt } = valleyPose("spinosaurus", time, step);
+      const drops = [];
+      const ctx = new Proxy({ ellipse: (...args) => drops.push(args) }, { get: (obj, key) => obj[key] ?? (() => {}) });
+      drawEffects(ctx, "spinosaurus", step, box, view.bounds, { mirror: 1, angle: tilt, lift }, pose);
+      assert.equal(drops.length > 0, t > .39);
+      if (t > .39) assert.equal(box.base, project(view, trip.to, false).base);
+    }
+  }
+});
+
 test("travel, performance and recall stay in the usable area in both orientations", () => {
   for (const view of screens) {
     for (const slug of slugs) {

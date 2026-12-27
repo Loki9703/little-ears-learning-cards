@@ -253,7 +253,7 @@ export function orchardLayout(g: Garden, width: number, height: number, header: 
     // Low crops may already limit the bunny's height on short phones.
     s: stacked ? Math.min(Math.min(1.95, w / 270) * .64, (bottom - 81 - spots[2].y - 45 * fs) / 155) : 1.3,
   };
-  const bowl = { x: basket.x, y: basket.y - 86 * basket.s };
+  const bowl = { x: basket.x, y: basket.y - 92 * basket.s };
   // The plate sits on the picnic mat, in front of the helper's paws.
   const plate = { x: bunny.x - 24 * basket.s, y: basket.y + 6 * basket.s, s: basket.s };
   return {
@@ -277,3 +277,18 @@ export function orchardLayout(g: Garden, width: number, height: number, header: 
   };
 }
 export type Layout = ReturnType<typeof orchardLayout>;
+
+// Local coordinates on the work board, shared by the drawing and touch tests.
+export const grapeSites = [
+  [-26, -13],
+  [1, -20],
+  [25, -12],
+  [-13, -3],
+  [14, 1],
+  [-20, 12],
+  [19, 15],
+  [1, 18],
+  [0, 34],
+];
+// Leave a full berry diameter between the tip and the top row on the board.
+export const grapeRise = (work: number) => 96 * ease(work * grapeSites.length);

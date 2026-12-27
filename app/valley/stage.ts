@@ -1,7 +1,7 @@
 import type { AnimalSlug } from "../animalMotion";
 import { choices, cubHit, cubStill, isCub, planCubTrip, sampleCubTrip, type CubAction } from "../zoo/cubs";
 import { animalPlaylist, isTrick, playbook, type Action, type DuckGame } from "../zoo/playbook";
-import { hitSpot, isPlayTrip, planPlay, playStill, samplePlay, sceneSpots, type PropHit } from "../zoo/play";
+import { hitSpot, isPlayTrip, planNectar, planPlay, playStill, resizePlay, samplePlay, sceneSpots, type PropHit } from "../zoo/play";
 import { hideDepth, hold, isPlayStep } from "../zoo/playPose";
 import { drawPlay } from "../zoo/playEffects";
 import { bindDuckPond } from "../zoo/ducks";
@@ -19,7 +19,7 @@ import { createDinosaurRenderer, type ArtworkRig } from "../dinosaurRenderer";
 import { drawEffects } from "./effects";
 import { paintLandscape } from "./landscape";
 import {
-  clamp, destinationAt, entrance, nextStop, planJourney, planTrip, project, sampleJourney, shoreline, valleyPose,
+  clamp, destinationAt, entrance, nextStop, performances, planJourney, planTrip, project, sampleJourney, shoreline, valleyPose,
   type Destination, type Journey, type Position, type View,
 } from "./motion";
 
@@ -85,19 +85,21 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   let journey: Journey | null = null;
   let options: StageOptions = { catalog: false, paused: false, playStage: null };
   let mask: ReturnType<typeof silhouette> | null = null;
+  let dinoAngle = 0;
   let frame = 0, last = 0, clock = 0, elapsed = 0, rest = 0, turn = 0;
   let alive = true, dirty = false, loading = true;
 
   function paint() {
     const { width, height } = view;
     const habitat = isAnimal(slug) ? zooActs[slug].habitat : null;
+    const shallows = slug === "spinosaurus" ? project(view, { x: .5, depth: 0 }, false) : undefined;
     const tree = slug === "monkey" ? monkeyTree(view) : undefined;
-    const key = [width, height, dark.matches, habitat, tree?.branch, tree?.u, tree?.height,
+    const key = [width, height, dark.matches, habitat, shallows?.base, shallows?.size, tree?.branch, tree?.u, tree?.height,
       habitat === "garden" || isCub(slug) ? [view.ceiling, view.floor, slug] : "", window.devicePixelRatio].join("/");
     if (backgroundKey === key) return;
     backgroundKey = key;
     if (habitat) paintZoo(layers, view, dark.matches, habitat, tree);
-    else paintLandscape(layers, width, height, dark.matches);
+    else paintLandscape(layers, width, height, dark.matches, shallows);
   }
 
   function resize() {
@@ -109,6 +111,11 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     view = { width, height, ceiling, floor, camera: view?.camera,
       bounds: figure?.bounds ?? mask?.bounds ?? { left: .04, right: .96, top: .04, bottom: .96 } };
     pond?.resize(view);
+    if (isPlayTrip(journey) && isAnimal(slug) && slug !== "goose") {
+      const resized = resizePlay(slug, view, journey, elapsed);
+      journey = resized.trip;
+      elapsed = resized.time;
+    }
     if (slug) paint();
     const dpr = Math.min(2, window.devicePixelRatio, 1750 / Math.max(width, height));
     fx.width = Math.round(width * dpr);
@@ -184,14 +191,15 @@ export function createValleyStage(root: HTMLElement, player: Player) {
       const sample = valleyPose(slug, time, step, mouth);
       const mirror = position.direction === (rig.facing ?? -1) ? 1 : -1;
       angle = sample.tilt * mirror;
+      dinoAngle = angle;
       lift = rise(sample.lift);
       facing = mirror;
       sole += flying ? 0 : mirror * (rig.feet[0] + rig.feet[2] - bounds.left - bounds.right) * .5 * size;
       renderer?.draw(sample.pose);
       dirty = !!step && (!!step.action || !!step.walking);
       if (step && dirty) {
-        const obstacle = slug === "deinonychus" && journey?.kind === "perform"
-          ? project(view, sampleJourney(slug, journey, journey.duration * .505).point, false)
+        const obstacle = slug === "deinonychus" && journey?.kind === "perform" && step.action
+          ? project(view, sampleJourney(slug, journey, (journey.setup?.duration ?? 0) + performances[slug].seconds * .505).point, false)
           : undefined;
         drawEffects(brush, slug, step, box, bounds, { mirror, angle, lift }, sample.pose, obstacle);
       }
@@ -222,7 +230,8 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     // Keep branches and flower heads aligned with the animals touching them.
     const fixedField = isCub(slug) || slug === "monkey" || (isAnimal(slug) && zooActs[slug].habitat === "garden");
     layers.forEach((layer, i) => {
-      layer.style.transform = i === 2 && fixedField ? "" : `translateX(${-drift * parallax[i]}%)`;
+      const fixed = (i === 2 && fixedField) || (i === 1 && slug === "spinosaurus");
+      layer.style.transform = fixed ? "" : `translateX(${-drift * parallax[i]}%)`;
     });
     // Dim bright landmarks only when the animal approaches them.
     if (landmarks) {
@@ -245,7 +254,9 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     const trip = cub ?? (slug === "monkey" ? planMonkeyTrip(zooActs.monkey, view, position, kind, destination, auto)
       : isAnimal(slug) ? planTrip(zooActs[slug], airborne, view, position, kind, destination, auto)
       : planJourney(slug, view, position, kind, destination, auto));
-    start(trip, cub ? cubStill(cub) : trip.duration * (slug === "frog" ? .64 : .49));
+    const setup = trip.setup?.duration ?? 0;
+    const moment = slug === "frog" ? .64 : slug === "bee" ? .76 : .49;
+    start(trip, cub ? cubStill(cub) : setup + (trip.duration - setup) * moment);
   }
 
   function playGoose(input: "tap" | "auto" | "spread" | "butterfly", visitor?: GooseVisitor) {
@@ -259,18 +270,26 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   function playAnimal(input: Action | "tap" | "auto", hit?: PropHit) {
     if (!isAnimal(slug) || slug === "goose" || !nextAction) return;
     const auto = input === "auto";
+    if (slug === "bee" && hit && hit.index > 0) {
+      nextAction("main");
+      const trip = planNectar(view, position, hit.index === 1 ? -1 : 1);
+      return start(trip, trip.duration * .76);
+    }
     const action = nextAction(hit ? playbook[slug].response : input);
     if (pond) {
       pond.flock.perform(reduced.matches, action as DuckGame);
       draw();
       schedule();
     } else if (isCub(slug)) {
-      const visit = hit || action === "sniff" ? sceneSpots(slug, view)[hit?.index ?? 0].stop : undefined;
+      const visit = action === playbook[slug].response ? sceneSpots(slug, view)[hit?.index ?? 0].stop : undefined;
       const trip = planCubTrip(slug, zooActs[slug], view, position, "perform", center, auto, action as CubAction, visit);
       start(trip, cubStill(trip));
     } else if (isTrick(action)) {
       const index = hit?.index ?? (slug === "butterfly" && position.x < .5 ? 1 : 0);
       const trip = planPlay(slug, view, position, action, auto, index);
+      if (action === "fetch" && spots[0]) {
+        trip.ballOrigin = { x: spots[0].x / view.width, y: spots[0].y / view.height };
+      }
       start(trip, playStill(trip));
     } else begin("perform", center, auto);
   }
@@ -304,7 +323,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     if (pond) {
       pond.flock.advance(delta, !options.paused && !options.playStage);
     } else if (journey) {
-      elapsed += delta;
+      if (!journey.auto || !options.paused) elapsed += delta;
       if (elapsed >= journey.duration) {
         position = journey.to;
         journey = null;
@@ -327,7 +346,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
 
   function schedule() {
     if (frame || !alive || document.hidden || options.catalog || loading || reduced.matches) return;
-    if (pond?.flock.active || journey || options.playStage || !options.paused) frame = requestAnimationFrame(animate);
+    if (pond?.flock.active || (journey && !journey.auto) || options.playStage || !options.paused) frame = requestAnimationFrame(animate);
   }
 
   function resetClock() {
@@ -349,6 +368,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     renderer = createDinosaurRenderer(canvas, image, rig, dinosaurMouths[slug]);
     mask = silhouette(image);
     view.bounds = mask.bounds;
+    if (slug === "spinosaurus") paint();
     loading = false;
     draw();
     actor.classList.toggle("is-rendered", !!renderer);
@@ -423,11 +443,16 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     if (!mask) return false;
     const rect = actor.getBoundingClientRect();
     const { left, right, top, bottom } = mask.bounds;
-    const u = (clientX - rect.left) / rect.width, v = (clientY - rect.top) / rect.height;
+    // Undo the body's tilt before checking the silhouette. The centre of
+    // the rotated bounding box still coincides with the artwork's centre.
+    const dx = clientX - rect.left - rect.width / 2, dy = clientY - rect.top - rect.height / 2;
+    const { size, bodyWidth, bodyHeight } = project(view, position, airborne);
+    const cos = Math.cos(dinoAngle), sin = Math.sin(dinoAngle);
+    const u = .5 + (cos * dx + sin * dy) / bodyWidth, v = .5 + (cos * dy - sin * dx) / bodyHeight;
     const reversed = position.direction !== (dinosaurRigs[slug].facing ?? -1);
     const col = Math.floor((left + (right - left) * (reversed ? 1 - u : u) - .04) * maskSize / .92);
     const row = Math.floor((top + (bottom - top) * v - .04) * maskSize / .92);
-    const pad = Math.ceil(7 * (right - left) * maskSize / (.92 * rect.width));
+    const pad = Math.ceil(7 * maskSize / (.92 * size));
     for (let y = Math.max(0, row - pad); y <= Math.min(maskSize - 1, row + pad); y++) {
       for (let x = Math.max(0, col - pad); x <= Math.min(maskSize - 1, col + pad); x++) {
         if (mask.pixels[(y * maskSize + x) * 4 + 3] > 45) return true;
@@ -450,9 +475,8 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     options(next: StageOptions) {
       if (next.catalog || (next.paused && !options.paused)) pond?.flock.pause();
       options = next;
-      if (next.catalog || (next.paused && journey?.auto)) {
-        journey = null;
-      }
+      // Keep the current pose when opening the catalogue or pausing a roaming
+      // jump. Manual destinations can still replace the suspended trip.
       resetClock();
     },
     walk(clientX: number, clientY: number) {

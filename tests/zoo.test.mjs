@@ -29,7 +29,7 @@ const { createFlock, pondArea } = await vite.ssrLoadModule("/app/zoo/pond.ts");
 const { duckDive, diveSeconds } = await vite.ssrLoadModule("/app/zoo/duckDive.ts");
 const { nectarFlower } = await vite.ssrLoadModule("/app/zoo/garden.ts");
 const { actionLabel, animalPlaylist, isTrick, playbook } = await vite.ssrLoadModule("/app/zoo/playbook.ts");
-const { hitSpot, planPlay, samplePlay, sceneSpots, playStill } = await vite.ssrLoadModule("/app/zoo/play.ts");
+const { hitSpot, planNectar, planPlay, resizePlay, samplePlay, sceneSpots, playStill } = await vite.ssrLoadModule("/app/zoo/play.ts");
 const { planTrip, nextStop, project, entrance, destinationAt } = await vite.ssrLoadModule("/app/valley/motion.ts");
 const { default: AnimalZoo } = await vite.ssrLoadModule("/app/zoo/AnimalZoo.tsx");
 const items = Object.keys(animalProfiles).map(name => ({ name, pinyin: "拼音", sound: "叫声", prompt: "小知识" }));
@@ -743,7 +743,7 @@ test("each play target can be tapped in portrait and landscape within the field"
   for (const slug of Object.keys(playbook)) for (const screen of screens) {
     const view = zooView(slug, screen);
     const targets = slug === "duck" ? [createFlock(view).lotus] : sceneSpots(slug, view);
-    assert.equal(targets.length, ["frog", "butterfly"].includes(slug) ? 2 : 1, slug);
+    assert.equal(targets.length, slug === "bee" ? 3 : ["frog", "butterfly"].includes(slug) ? 2 : 1, slug);
     for (const [index, { x, y }] of targets.entries()) {
       assert.ok(x > 0 && x < view.width && y > view.ceiling && y < view.floor, slug + " " + screen);
       assert.deepEqual(hitSpot(targets, x + 8, y - 6), { index }, slug);
@@ -809,12 +809,84 @@ test("the seated kitten closes its eyes and sweeps one paw from mouth to cheek o
   }
 });
 
+test("the bee reaches both flower heads even when approaching from the same edge", () => {
+  for (const screen of screens) for (const side of [-1, 1]) {
+    const view = zooView("bee", screen);
+    const flower = nectarFlower(view, side);
+    assert.equal(hitSpot(sceneSpots("bee", view), flower.x, flower.y).index, side === -1 ? 1 : 2);
+    for (const x of [0, .5, 1]) {
+      const trip = planNectar(view, { ...initial, x }, side);
+      const step = sampleZooTrip("bee", trip, trip.duration * .76);
+      const box = project(view, step.point, true);
+      assert.equal(step.point.direction, side);
+      assert.ok(Math.abs(box.cx + side * box.size * .31 - flower.x) < .01);
+      assert.ok(Math.abs(box.base - box.size * .164 - (flower.y - flower.radius)) < .01);
+    }
+  }
+});
+
+test("the footer frog jump lands on an existing pad and the panda walks to the bamboo before eating", () => {
+  assert.equal(playbook.panda.response, "eat");
+  for (const screen of screens) {
+    const pond = zooView("frog", screen);
+    for (const x of [.15, .85]) {
+      const trip = planTrip(zooActs.frog, false, pond, { ...initial, x }, "perform", center, false);
+      const pad = sceneSpots("frog", pond)[x < .5 ? 1 : 0];
+      const at = project(pond, sampleZooTrip("frog", trip, trip.duration * .84).point, false);
+      assert.ok(Math.abs(at.cx - pad.x) < .01 && Math.abs(at.base - pad.y) < at.size * .02);
+    }
+    const view = zooView("panda", screen), [bamboo] = sceneSpots("panda", view);
+    const trip = planCubTrip("panda", zooActs.panda, view, initial, "perform", center, false, playbook.panda.response, bamboo.stop);
+    assert.ok(trip.approach.duration > 0);
+    const step = sampleCubTrip(view, zooActs.panda, initial, trip, trip.approach.duration + .3);
+    assert.equal(step.gesture, "eat");
+    const at = project(view, step.point, false);
+    assert.ok(Math.abs(at.cx + 55 * at.size / 128 - bamboo.x) < .01);
+  }
+});
+
+test("both fish bubbles respond and rotating mid-gesture keeps the new contact point", () => {
+  for (const slug of ["fish", "cat", "frog", "bird", "butterfly", "bee", "elephant"]) {
+    const before = zooView(slug, screens[1]), after = zooView(slug, screens[2]);
+    const trip = planPlay(slug, before, initial, playbook[slug].response, false);
+    const { trip: next, time } = resizePlay(slug, after, trip, trip.approach.duration + trip.seconds * .32);
+    const step = samplePlay(slug, after, next, time);
+    const [target] = sceneSpots(slug, after);
+    assert.ok(Math.abs(step.t - .32) < 1e-6);
+    const frame = project(after, step.point, inAirOrWater(slug));
+    const end = project(after, target.stop, inAirOrWater(slug));
+    assert.ok(Math.hypot(frame.cx - end.cx, frame.base - end.base) < .1, slug);
+    if (slug === "fish") assert.deepEqual(hitSpot([target], target.companion.x, target.companion.y), { index: 0 });
+  }
+});
+
+test("the horse and turtle lift at the physical middle of the obstacle after turning", () => {
+  for (const [slug, trick] of [["horse", "hurdle"], ["turtle", "hill"]]) for (const screen of screens) {
+    const view = zooView(slug, screen);
+    const trip = planPlay(slug, view, { x: .16, depth: 0, direction: -1 }, trick, false);
+    assert.equal(trip.route.from.depth, trip.route.to.depth);
+    let step;
+    for (let i = 0; i <= 200; i++) {
+      step = samplePlay(slug, view, trip, trip.approach.duration + trip.seconds * i / 200);
+      if (step.along >= .5) break;
+    }
+    const box = project(view, step.point, false);
+    const rise = -zooPose(slug, 0, step, 1).travelY;
+    assert.ok(rise >= (slug === "horse" ? .25 : .16), slug);
+    assert.ok(box.top - rise * box.size > view.ceiling - 2, slug);
+  }
+});
+
 test("fetch has an outbound chase and a return, and the two landing targets are independent", () => {
   for (const screen of screens) {
     const dog = zooView("dog", screen);
     const trip = planPlay("dog", dog, initial, "fetch", false);
     assert.ok(trip.approach.to.x > initial.x && trip.to.x < initial.x);
     assert.equal(trip.route.to.direction, -1);
+    for (const [t, direction] of [[.12, 1], [.32, -1], [.67, -1]]) {
+      const step = samplePlay("dog", dog, trip, trip.approach.duration + trip.seconds * t);
+      assert.equal(step.point.direction, direction);
+    }
     for (const slug of ["frog", "butterfly"]) {
       const view = zooView(slug, screen);
       const [left, right] = [0, 1].map(i => planPlay(slug, view, initial, playbook[slug].response, false, i));

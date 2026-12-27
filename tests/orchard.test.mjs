@@ -14,8 +14,8 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const load = (file) => vite.ssrLoadModule("/app/orchard/" + file);
-const { gardens, orchardLayout, slots } = await load("garden.ts");
-const { gesture, strokeAt } = await load("gestures.ts");
+const { gardens, orchardLayout, slots, grapeSites, grapeRise } = await load("garden.ts");
+const { gesture, grapeAt, strokeAt } = await load("gestures.ts");
 const { actionText, duration, fresh, interact, progress, running, tick, drop, resume } = await load("harvest.ts");
 const { default: Picnic } = await load("Picnic.tsx");
 const { Whole } = await load("FruitArt.tsx");
@@ -147,6 +147,47 @@ test("early taps, a changed selection, direct sharing and reduced motion all fin
       assert.equal(running(s, true, true), false);
     }
   }
+});
+
+test("dropping outside the picnic does not replace work or queue an accidental serving", () => {
+  for (const [, g] of all) {
+    for (const l of [phone(g), orchardLayout(g, 667, 375, 62, 295)]) {
+      const work = { ...fresh(1), phase: "whole", work: .41 };
+      const empty = { x: l.w * .05, y: l.top + 12 };
+      assert.equal(drop(work, 0, empty, l, false), work);
+      assert.equal(drop(work, 0, l.basket, l, false).phase, "pick");
+      const ready = { ...work, phase: "ready", work: 1, share: true };
+      const returned = drop(ready, 1, empty, l, true);
+      assert.equal(returned.phase, "ready");
+      assert.equal(running(returned, false, false), false);
+    }
+  }
+});
+
+test("only visible grapes can be plucked, in the order touched, including after the bunch lifts", () => {
+  const picked = [];
+  for (const i of [8, 0, 2, 1, 7, 3, 5, 4, 6]) {
+    const [x, y] = grapeSites[i];
+    const at = { x, y: y - grapeRise(picked.length / grapeSites.length) };
+    assert.equal(grapeAt({ x: -76, y: -16 }, picked), -1);
+    assert.equal(grapeAt(at, picked), i);
+    picked.push(i);
+    assert.equal(grapeAt(at, picked), -1);
+  }
+  assert.equal(grapeAt({ x: 19, y: 15 - grapeRise(1) }, picked), -1);
+  // Leave the bottom berry for last, directly above the top row of the pile.
+  const last = [0, 1, 2, 3, 4, 5, 6, 7];
+  assert.equal(grapeAt({ x: 0, y: -30 }, last), -1);
+  assert.equal(grapeAt({ x: 0, y: 34 - grapeRise(8 / 9) }, last), 8);
+});
+
+test("dragging inward or crossing the centre cannot open a fruit or stir a bowl", () => {
+  const start = { x: 40, y: 0 };
+  const stroke = { start, last: start, work: .35, distance: 0 };
+  assert.equal(strokeAt("orange", stroke, { x: 0, y: 0 }, 500), .35);
+  const turn = { start, last: start, work: 0, distance: 0 };
+  for (const x of [-40, 40, -40, 40]) assert.equal(strokeAt("blueberry", turn, { x, y: 0 }, 800), 0);
+  assert.equal(strokeAt("grape", turn, { x: 150, y: 90 }, 700), 1 / grapeSites.length);
 });
 
 test("whole fruit delivered to the helper still gets prepared and served on the plate", async () => {

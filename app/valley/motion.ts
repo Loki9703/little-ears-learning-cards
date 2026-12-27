@@ -6,7 +6,7 @@ export type Performance = {
   seconds: number;
   pace: number;
   gait?: Gait;
-  route?: "shore" | "flyby";
+  route?: "flyby";
   // Some gestures finish at permanent landmarks on either side of the scene.
   stops?: readonly [left: Destination, right: Destination];
   // Window of the gesture in which the feet travel to a new point.
@@ -21,7 +21,8 @@ export const performances: Record<DinosaurSlug, Performance> = {
   velociraptor: { label: "疾跑跨跳", seconds: 2.9, pace: 1.54, travel: [.06, .9] },
   ankylosaurus: { label: "挥动尾锤", seconds: 3.6, pace: .74 },
   parasaurolophus: { label: "仰头吹号", seconds: 4, pace: .95 },
-  spinosaurus: { label: "河边戏水", seconds: 4.6, pace: .89, travel: [0, .39], route: "shore" },
+  spinosaurus: { label: "河边戏水", seconds: 4.6, pace: .89, travel: [0, .39],
+    stops: [{ x: .32, depth: 0 }, { x: .68, depth: 0 }] },
   pteranodon: { label: "盘旋滑翔", seconds: 6.6, pace: 1.35, travel: [0, 1], route: "flyby" },
   brontosaurus: { label: "轮流跺脚", seconds: 4.3, pace: .72 },
   diplodocus: { label: "长尾画圈", seconds: 4.1, pace: .81 },
@@ -49,6 +50,7 @@ export type Position = Destination & { direction: -1 | 1 };
 export const entrance: Destination = { x: .5, depth: .68 };
 export type Journey = {
   kind: "walk" | "call" | "perform";
+  setup?: Journey;
   from: Position;
   to: Position;
   duration: number;
@@ -113,7 +115,36 @@ export function nextStop(from: Position, step: number, random: number): Destinat
 }
 
 export function planJourney(slug: DinosaurSlug, view: View, from: Position, kind: Journey["kind"], target: Destination, auto: boolean): Journey {
-  return planTrip(performances[slug], dinosaurRigs[slug].kind === "winged", view, from, kind, target, auto);
+  const profile = performances[slug], flying = dinosaurRigs[slug].kind === "winged";
+  if (kind !== "perform" || flying) return planTrip(profile, flying, view, from, kind, target, auto);
+
+  // Walk into the clearing first if the jump, fruit or branch would meet the toolbar.
+  const clearance = slug === "pachycephalosaurus" ? .26 : slug === "deinonychus" ? .17
+    : slug === "brachiosaurus" ? .14 : 0;
+  const start = project(view, from, false);
+  let setup: Journey | undefined;
+  if (clearance && start.top - view.ceiling < clearance * start.size) {
+    const base = view.ceiling + start.bodyHeight + clearance * start.size;
+    const destination = destinationAt(view, from.x, base / view.height, false);
+    setup = planTrip(profile, false, view, from, "walk", destination, auto);
+  }
+  const ready = setup?.to ?? from;
+  const trip = planTrip(profile, false, view, ready, kind, target, auto);
+  if (slug === "deinonychus") {
+    // The rock and both landings lie on one level path.
+    trip.to.depth = ready.depth;
+  } else if (!profile.travel) {
+    const head = ["brachiosaurus", "iguanodon", "therizinosaurus", "hadrosaurus", "parasaurolophus"].includes(slug);
+    const tail = ["stegosaurus", "diplodocus", "ankylosaurus"].includes(slug);
+    if ((head || tail) && Math.min(start.left, view.width - start.left - start.bodyWidth) < .3 * start.size) {
+      trip.to.direction = (start.cx < view.width / 2) === head ? 1 : -1;
+    }
+  }
+  if (setup) {
+    trip.setup = setup;
+    trip.duration += setup.duration;
+  }
+  return trip;
 }
 
 export function planTrip(profile: Performance, flying: boolean, view: View, from: Position, kind: Journey["kind"], target: Destination, auto: boolean): Journey {
@@ -124,7 +155,7 @@ export function planTrip(profile: Performance, flying: boolean, view: View, from
     if (profile.stops) target = profile.stops[side === -1 ? 0 : 1];
     else target = profile.travel ? {
       x: .5 + side * .38,
-      depth: profile.route === "shore" ? 0 : from.depth > .47 ? .19 : .76,
+      depth: from.depth > .47 ? .19 : .76,
     } : source;
   }
   const end = project(view, target, flying);
@@ -152,7 +183,12 @@ export function planTrip(profile: Performance, flying: boolean, view: View, from
 }
 
 export function sampleJourney(slug: DinosaurSlug, journey: Journey, elapsed: number) {
-  return sampleTrip(performances[slug], journey, elapsed);
+  const { setup } = journey;
+  if (!setup) return sampleTrip(performances[slug], journey, elapsed);
+  const step = elapsed < setup.duration
+    ? sampleTrip(performances[slug], setup, elapsed)
+    : sampleTrip(performances[slug], { ...journey, duration: journey.duration - setup.duration }, elapsed - setup.duration);
+  return { ...step, progress: clamp(elapsed / journey.duration) };
 }
 
 export function sampleTrip(profile: Performance, journey: Journey, elapsed: number) {
@@ -291,7 +327,7 @@ export function valleyPose(slug: DinosaurSlug, time: number, step: Step | null, 
         tilt = -.044 * walking + .048 * hump(.8, .13);
         break;
       case "iguanodon":
-        pose.accent = .29 * hump(.44, .31);
+        pose.accent = -.29 * hump(.44, .31);
         pose.head -= .107 * hump(.72, .21);
         jaw = .54 * hump(.75, .11);
         tilt = .04 * hump(.35, .28);
@@ -315,6 +351,7 @@ export function valleyPose(slug: DinosaurSlug, time: number, step: Step | null, 
         lift += .147 * hump(.505, .228);
         tilt = .093 * (hump(.385, .17) - hump(.625, .17));
         pose.footAY -= .081 * hump(.465, .18);
+        pose.footBY -= .072 * hump(.555, .17);
         pose.tail += .129 * hump(.635, .22);
         break;
       case "argentinosaurus":

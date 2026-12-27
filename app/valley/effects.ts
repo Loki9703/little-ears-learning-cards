@@ -53,31 +53,52 @@ function glint(ctx: Context, x: number, y: number, size: number) {
   ctx.fill();
 }
 
-function foliage(ctx: Context, slug: DinosaurSlug, t: number, jaw: number, headLift: number) {
-  const [lipX, lipY] = dinosaurMouths[slug].line;
-  const picking = slug === "iguanodon", claw = slug === "therizinosaurus";
-  const high = slug === "brachiosaurus";
-  const x = claw ? .064 : picking ? .085 : lipX;
-  const y = claw ? .55 : picking ? .65 - .31 * clamp((t - .4) * 3.4) : lipY + (high ? -.012 : .069) - headLift;
-  const flex = Math.sin(t * Math.PI * (claw ? 5 : 3)) * (claw ? .066 : .014);
-  ctx.strokeStyle = "#795133";
-  ctx.lineWidth = .011;
-  ctx.beginPath();
-  ctx.moveTo(x - .33, y + (high ? -.036 : .23));
-  ctx.quadraticCurveTo(x - .1, y + (high ? -.076 : .14), x + flex, y);
-  ctx.stroke();
-  for (let i = 0; i < 6; i++) {
-    leaf(ctx, x + flex - i * .021, y + i * (high ? -.008 : .019), i % 2 ? 3.65 : 1.7, .09 + .022 * Math.sin(i));
-  }
-  leaf(ctx, x + flex, y, .2, .078 * (1 - jaw * .7));
-  for (let i = 0; i < 3; i++) {
-    const f = (t - .32 - i * .13) * 2.8;
-    if (f > 0 && f < 1) leaf(ctx, x + .075 * Math.sin(f * 5 + i), y + .23 * f, f * 5, .068 * (1 - f));
-  }
+type Pose = ReturnType<typeof valleyPose>["pose"];
+
+// The renderer rotates the drawing about the neck with a soft falloff.
+function headPoint(slug: DinosaurSlug, pose: Pose, x: number, y: number) {
+  const { head: [hx, hy, rx, ry], neck: [nx, ny] } = dinosaurRigs[slug];
+  const weight = Math.exp(-2 * (((x - hx) / rx) ** 2 + ((y - hy) / ry) ** 2));
+  const a = pose.head * weight, dx = x - nx, dy = y - ny - pose.headLift * weight;
+  return { x: nx + dx * Math.cos(a) - dy * Math.sin(a), y: ny + dx * Math.sin(a) + dy * Math.cos(a) };
 }
 
-// Props use the same coordinates as the original drawing, so a mirrored or
-// receding dinosaur carries its fruit, leaves and splashes with it.
+function foliage(ctx: Context, slug: DinosaurSlug, t: number, pose: Pose, bottom: number) {
+  const [lipX, lipY] = dinosaurMouths[slug].line;
+  const lip = headPoint(slug, pose, lipX, lipY);
+  const picking = slug === "iguanodon", claw = slug === "therizinosaurus";
+  const high = slug === "brachiosaurus";
+  const root = high ? -.18 : -.11;
+  const x = claw ? .15 + pose.accent * .32 : picking ? .185 : high ? .008 : -.012;
+  const y = claw ? .69 : picking ? .625 : high ? .11 : .41;
+  // Only the top bends. The stalk stays rooted when a leaf is plucked.
+  ellipse(ctx, root, bottom, .106, .017, "#573d2938");
+  ctx.strokeStyle = high ? "#895336" : "#57813c";
+  ctx.lineWidth = high ? .029 : .016;
+  ctx.beginPath();
+  ctx.moveTo(root, bottom);
+  ctx.quadraticCurveTo(root - .04, y, x, y);
+  ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const k = (i + 1) / 9;
+    leaf(ctx, x * (1 - k) ** 2 + (root - .04) * 2 * k * (1 - k) + root * k * k, y + (bottom - y) * k * k,
+      (i % 2 ? 3.45 : 1.2) - k * 1.18, .108 + .018 * Math.sin(i));
+  }
+  if (picking) {
+    const v = clamp((t - .43) / .28), take = v * v * (3 - 2 * v);
+    leaf(ctx, x + (lip.x - x) * take - .075 * Math.sin(Math.PI * take), y + (lip.y - y) * take,
+      3.6 + take, .112 * (1 - clamp((t - .72) / .12)));
+  } else if (claw) {
+    for (const start of [.32, .53, .69]) {
+      const f = (t - start) / .3;
+      if (f > 0 && f < 1) leaf(ctx, .15 - .16 * f, y + (bottom - y) * f * f, 3 + f * 4, .075 * (1 - f));
+    }
+  } else {
+    // The frond reaches the beak only when the head dips or the neck extends.
+    const bite = high ? clamp((t - .15) * 6) : clamp((t - .12) * 9);
+    leaf(ctx, x, y, Math.atan2(lip.y - y, lip.x - x), (.05 + .046 * bite) * (1 - .48 * pose.mouth));
+  }
+}
 export function drawEffects(ctx: Context, slug: DinosaurSlug, step: Step, box: Box, bounds: Bounds,
   transform: { mirror: number; angle: number; lift: number }, pose: ReturnType<typeof valleyPose>["pose"], obstacle?: Box) {
   const { action: t, phase, walking } = step;
@@ -95,8 +116,9 @@ export function drawEffects(ctx: Context, slug: DinosaurSlug, step: Step, box: B
     ctx.restore();
   }
   ctx.save();
-  ctx.translate(cx, base - transform.lift);
-  ctx.rotate(transform.angle);
+  const planted = ["brachiosaurus", "iguanodon", "therizinosaurus", "hadrosaurus"].includes(slug);
+  ctx.translate(cx, base - (planted ? 0 : transform.lift));
+  if (!planted) ctx.rotate(transform.angle);
   ctx.scale(transform.mirror * size, size);
   ctx.translate(.04 - (bounds.left + bounds.right) / 2, .04 - bounds.bottom);
   ctx.scale(.92, .92);
@@ -107,12 +129,14 @@ export function drawEffects(ctx: Context, slug: DinosaurSlug, step: Step, box: B
   }
   if (t > 0) {
     ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 8);
-    if (["brachiosaurus", "iguanodon", "therizinosaurus", "hadrosaurus"].includes(slug)) {
-      foliage(ctx, slug, t, pose.mouth, pose.headLift);
+    if (planted) {
+      foliage(ctx, slug, t, pose, bottom);
     } else if (slug === "pachycephalosaurus") {
-      const jump = t < .32 ? 1 - t / .32 : t < .69 ? Math.sin((t - .32) * Math.PI / .37) : Math.sin((t - .69) * Math.PI / .41);
-      const x = .128 + .048 * Math.sin((t - .3) * 5);
-      const y = -.018 - Math.min(.135, Math.max(0, (box.top - 12) / size - .095)) * jump;
+      const crown = headPoint(slug, pose, .155, (bounds.top - .04) / .92);
+      const f = t < .69 ? clamp((t - .32) / .37) : clamp((t - .69) / .31);
+      const jump = t < .32 ? 1 - (t / .32) ** 2 : 4 * f * (1 - f);
+      const x = crown.x + .04 * jump * (t < .69 ? 1 : -1);
+      const y = crown.y - .039 - .13 * jump;
       ellipse(ctx, x, y, .044, .04, "#db5936");
       ellipse(ctx, x - .011, y - .012, .027, .022, "#ff9741");
       ellipse(ctx, x - .02, y - .018, .009, .006, "#ffebba");
@@ -127,16 +151,15 @@ export function drawEffects(ctx: Context, slug: DinosaurSlug, step: Step, box: B
         ctx.stroke();
       }
     } else if (slug === "spinosaurus") {
-      ctx.globalAlpha *= clamp((t - .21) * 6);
-      ellipse(ctx, .46, bottom, .41, .038, "#46bbc9a6");
-      for (const f of [.36, .55, .76]) {
+      // The first ripple marks arrival. The next two follow the lifted foot.
+      for (const f of [.39, .56, .8]) {
         const p = (t - f) * 4.2;
-        burst(ctx, .38, bottom, p, true);
+        burst(ctx, rig.feet[0], bottom, p, true);
         if (p > 0 && p < 1) {
           ctx.strokeStyle = "rgba(228,255,255," + (1 - p) + ")";
           ctx.lineWidth = .007;
           ctx.beginPath();
-          ctx.ellipse(.4, bottom, .25 * p, .055 * p, 0, 0, 2 * Math.PI);
+          ctx.ellipse(rig.feet[0], bottom, .25 * p, .055 * p, 0, 0, 2 * Math.PI);
           ctx.stroke();
         }
       }

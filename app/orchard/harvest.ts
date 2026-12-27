@@ -57,12 +57,18 @@ export function nearPlate({ x, y }: Point, l: Layout) {
     (Math.abs(x - l.plate.x) < 80 * l.plate.s && Math.abs(y - l.plate.y) < 60 * l.plate.s)
   );
 }
+export function nearBasket({ x, y }: Point, { basket: b }: Layout) {
+  return Math.abs(x - b.x) <= 105 * b.s && y >= b.y - 157 * b.s && y <= b.y + 12 * b.s;
+}
 export function drop(state: Harvest, slot: Slot, point: Point, l: Layout, prepared: boolean): Harvest {
   const from = { x: unit(point.x / l.w), y: unit(point.y / l.h) };
-  if (prepared && state.phase === "ready")
-    return nearPlate(point, l) ? { ...step(state, "serve"), demo: false, from } : { ...state, demo: false };
+  const share = nearPlate(point, l);
+  if (prepared) {
+    if (state.phase !== "ready") return state;
+    return share ? { ...step(state, "serve"), demo: false, from } : { ...state, demo: false, share: false };
+  }
   // A whole fruit delivered to the helper still has to be processed.
-  return pluck(slot, from, nearPlate(point, l));
+  return share || nearBasket(point, l) ? pluck(slot, from, share) : state;
 }
 export function interact(state: Harvest, c: Command): Harvest {
   if (typeof c === "number") return pluck(c);

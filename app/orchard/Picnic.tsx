@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { blend, ease, slots, wave, type Garden, type Layout, type Point, type Slot } from "./garden";
-import { nearPlate, progress, type Harvest } from "./harvest";
+import { nearBasket, nearPlate, progress, type Harvest } from "./harvest";
 import { Whole } from "./FruitArt";
 import { Bite, Treat } from "./Treats";
 import { Plant } from "./Plants";
@@ -117,7 +117,7 @@ export default function Picnic({ g, l, game, drag, reduced }: Props) {
   const serving = phase === "serve";
   const prepared = phase === "ready" || serving || phase === "happy";
   const bx = bowl.x,
-    by = bowl.y - 6 * b.s;
+    by = bowl.y;
   const size = blend(l.fs, b.s, k) + 0.12 * wave(t);
   const fx = blend(origin.x, bx, k),
     fy =
@@ -140,7 +140,7 @@ export default function Picnic({ g, l, game, drag, reduced }: Props) {
       <PicnicMat l={l} />
       {slots.map((i) => {
         const picked = slot === i && phase !== "idle";
-        const scale = drag?.slot === i ? 0 : !picked || drag ? 1 : joy ? ease(joy * 1.55) : 0;
+        const scale = drag?.slot === i ? 0 : !picked ? 1 : joy ? ease(joy * 1.55) : 0;
         const point = l.spots[i];
         return (
           scale > 0 && (
@@ -173,6 +173,9 @@ export default function Picnic({ g, l, game, drag, reduced }: Props) {
         )}
       </g>
       <g transform={basketAt}>
+        {drag && !drag.bite && nearBasket(drag.point, l) && (
+          <ellipse cy="-26" rx="99" ry="30" fill="#fff7b5" stroke="#ffd13c" strokeWidth="6" />
+        )}
         {board ? (
           <>
             <ellipse cy="-48" rx="96" ry="22" fill="#93421e" opacity=".3" />
@@ -190,12 +193,12 @@ export default function Picnic({ g, l, game, drag, reduced }: Props) {
           <Basket />
         )}
       </g>
-      {!drag && picking && (
+      {picking && (
         <g transform={`translate(${fx} ${fy}) rotate(${-22 * wave(t)}) scale(${size})`}>
           <Whole id={g.id} />
         </g>
       )}
-      {!drag && board && !from && (
+      {!drag?.bite && board && !from && (
         <g transform={`translate(${bx} ${by}) scale(${b.s})`} opacity={serving ? 1 - ease(t * 1.5) : 1}>
           <Treat id={g.id} t={prepared ? 1 : amount} picked={game.picked} />
           {phase === "ready" && (
@@ -221,7 +224,7 @@ export default function Picnic({ g, l, game, drag, reduced }: Props) {
         {!board && <Basket front />}
         {(phase === "whole" || (drag && !drag.bite)) && <Spark x={72} y={-96} />}
       </g>
-      {serving && !drag && (
+      {serving && (
         <g
           transform={`translate(${blend(biteFrom.x, destination.x, k)} ${blend(biteFrom.y, destination.y, k) - wave(t) * biteLift}) rotate(${16 * wave(k)}) scale(${b.s})`}
         >

@@ -7,12 +7,11 @@ import {
   Whole,
   avocadoShape,
   blueSites,
-  grapeSites,
   indices,
   mangoShape,
   peachShape,
 } from "./FruitArt";
-import { ease, wave, type Fruit } from "./garden";
+import { ease, grapeRise, grapeSites, wave, type Fruit } from "./garden";
 
 type Step = { id: Fruit; t: number; picked?: number[] };
 const both = [-1, 1];
@@ -222,7 +221,7 @@ function Shake({ id, t, picked = [] }: Step) {
       .reverse()
       .filter((i) => !picked.includes(i)),
   );
-  const rise = blue ? 74 : 74 * ease(t * count);
+  const rise = blue ? 74 : grapeRise(t);
   return (
     <>
       {blue && (

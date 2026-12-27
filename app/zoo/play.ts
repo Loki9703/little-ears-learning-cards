@@ -1,18 +1,21 @@
 import { clamp, planTrip, project, type Destination, type Journey, type Position, type View } from "../valley/motion";
 import { walkSeconds } from "../valley/footfalls";
-import { nectarFlower } from "./garden";
+import { flowerStops, nectarFlower } from "./garden";
 import { monkeyTree, planMonkeyTrip, sampleMonkeyTrip, type MonkeyStep } from "./monkey";
-import { inAirOrWater, sampleZooTrip, zooActs } from "./motion";
+import { frogPads, inAirOrWater, sampleZooTrip, zooActs } from "./motion";
 import { playbook, tricks, type PlayAnimal, type Trick } from "./playbook";
 import { blend, hold } from "./playPose";
 
 export type Spot = {
   x: number; y: number; radius: number; stop: Destination; reach?: number;
+  companion?: { x: number; y: number; radius: number };
   rect?: { centerY: number; halfWidth: number; halfHeight: number };
 };
 export type PropHit = { index: number };
 export function hitSpot(spots: Spot[], x: number, y: number): PropHit | undefined {
   const index = spots.findIndex(s => {
+    const other = s.companion;
+    if (other && Math.hypot(x - other.x, y - other.y) <= other.radius + 6) return true;
     const dx = Math.abs(x - s.x);
     if (s.rect) return dx <= s.rect.halfWidth && Math.abs(y - s.rect.centerY) <= s.rect.halfHeight;
     const dy = y - s.y;
@@ -39,7 +42,10 @@ export function sceneSpots(slug: PlayAnimal, view: View): Spot[] {
   }
   switch (slug) {
     case "duck": return []; // The three waterlines use their own projection.
-    case "frog": return [spot(-1, .24, 0, 1, 42), spot(1, .86, 0, 1, 42)];
+    case "frog": return frogPads.map(stop => {
+      const { cx, base } = project(view, stop, false);
+      return { x: cx, y: base - u, radius: 43 * u, stop };
+    });
     case "butterfly": return ([-1, 1] as const).map(side => {
       const flower = nectarFlower(view, side);
       const stop = { x: flower.x / view.width, depth: 0 };
@@ -51,7 +57,11 @@ export function sceneSpots(slug: PlayAnimal, view: View): Spot[] {
       const tree = monkeyTree(view);
       return [{ x: view.width * .69, y: tree.branch - 48 * u, radius: clamp(19 * u, 22, 52), reach: -35 * u, stop: { x: .321, depth: .63 } }];
     }
-    case "dog": return [spot(-1, .84, 42, 13, 14)];
+    case "dog": {
+      const s = spot(-1, .84, 42, 13, 14);
+      s.y = project(view, s.stop, false).base - s.radius;
+      return [s];
+    }
     case "cat": {
       // The flaps extend up to -25 and the base to +17. Centre the 44px
       // minimum hit area on that outline so taps below the box still move the cat.
@@ -59,7 +69,11 @@ export function sceneSpots(slug: PlayAnimal, view: View): Spot[] {
       return [{ ...box, rect: { centerY: box.y - 4 * u, halfWidth: Math.max(22, 62 * u), halfHeight: Math.max(22, 21 * u) } }];
     }
     case "elephant": return [spot(-1, .8, 67, 29, 15)];
-    case "fish": return [spot(-1, .41, 62, 59, 16)];
+    case "fish": {
+      const s = spot(-1, .41, 62, 59, 16);
+      s.companion = { x: s.x + s.radius, y: s.y - s.radius * 1.3, radius: s.radius * .46 };
+      return [s];
+    }
     case "cow": return [spot(-1, .83, 32, 13, 20)];
     case "sheep": return [{ ...spot(-1, .6, 48, 39, 25), reach: -39 * u }];
     case "rooster": return [spot(-1, .78, 42, 5, 22)];
@@ -67,18 +81,33 @@ export function sceneSpots(slug: PlayAnimal, view: View): Spot[] {
     case "horse": return [{ ...spot(1, .6, 75, 75, 25), reach: 52 * u }];
     case "bird": return [spot(1, .88, 0, -4, 31)];
     case "turtle": return [spot(-1, .76, 68, 8, 22)];
-    case "bee": return [spot(1, .11, 79, 44, 25)];
+    case "bee": return [
+      spot(1, .11, 79, 44, 25),
+      { ...nectarFlower(view, -1), stop: flowerStops.bee[0] },
+      { ...nectarFlower(view, 1), stop: flowerStops.bee[1] },
+    ];
     case "rabbit": return [spot(1, .75, 0, 19, 34)];
     case "lion": return [spot(-1, .64, 27, 22, 36)];
     case "bear": return [spot(1, .39, 52, 28, 21)];
-    case "panda": return [spot(1, .75, 28, 86, 20)];
+    case "panda": return [{ ...spot(1, .75, 55, 64, 20), reach: 52 * u }];
   }
+}
+
+// The mouth must face the chosen petals even when the approach started
+// between that flower and the edge of the screen.
+export function planNectar(view: View, from: Position, side: -1 | 1) {
+  const stop = flowerStops.bee[side === -1 ? 0 : 1];
+  const act = { ...zooActs.bee, stops: [stop, stop] as const };
+  const trip = planTrip(act, true, view, from, "perform", stop, false);
+  trip.to.direction = side;
+  return trip;
 }
 
 export type PlayTrip = Journey & {
   trick: Trick; index: number; approach: Journey; seconds: number; route?: Journey;
+  ballOrigin?: { x: number; y: number };
 };
-export type PlayStep = MonkeyStep & { trick: Trick; index: number; t: number; approach: number };
+export type PlayStep = MonkeyStep & { trick: Trick; index: number; t: number; approach: number; along: number };
 export const isPlayTrip = (j: Journey | null): j is PlayTrip => !!j && "trick" in j;
 
 const crossing = new Set<Trick>(["arch", "hurdle", "hill", "glide", "tumble", "fetch"]);
@@ -96,6 +125,13 @@ export function planPlay(slug: PlayAnimal, view: View, from: Position, trick: Tr
   else if (trick === "eight" || trick === "circle") Object.assign(goal, { x: .5, depth: .5 });
   else if (trick === "weeds") goal.depth = Math.max(.64, from.depth);
   else if (trick === "tongue") goal.x = clamp(from.x, .39, .61);
+  if (trick === "hurdle" || trick === "hill") {
+    // Leave enough room for the jump before starting a level crossing.
+    const far = project(view, { x: .5, depth: 0 }, false);
+    const near = project(view, { x: .5, depth: 1 }, false);
+    const rise = far.size * (trick === "hurdle" ? .29 : .17);
+    goal.depth = Math.max(goal.depth, clamp((view.ceiling + rise - far.top) / Math.max(1, near.base - far.base)));
+  }
   const approach = slug === "monkey"
     ? planMonkeyTrip(act, view, from, "perform", goal, auto)
     : planTrip(act, air, view, from, "walk", goal, auto);
@@ -117,7 +153,7 @@ export function planPlay(slug: PlayAnimal, view: View, from: Position, trick: Tr
     arrival.direction = faceOpen === 1 ? 1 : -1;
   }
   const route = across ? planTrip(act, air, view, approach.to, "walk", trick === "fetch" ? spot.stop
-    : { x: .5 + .31 * direction, depth: trick === "glide" ? .65 : from.depth }, auto) : undefined;
+    : { x: .5 + .31 * direction, depth: trick === "glide" ? .65 : approach.to.depth }, auto) : undefined;
   const to = route?.to ?? arrival;
   if (trick === "circle" || trick === "eight") to.direction = 1;
   return { ...approach, from, to, kind: "perform", trick, index, approach, route, seconds,
@@ -130,10 +166,21 @@ export function playStill(trip: PlayTrip) {
   return trip.approach.duration + trip.seconds * (moments[trip.trick] ?? .5);
 }
 
+// An orientation change can move a nest, flower or box while it is being
+// approached. Recompute the contact point without replaying the gesture.
+export function resizePlay(slug: PlayAnimal, view: View, old: PlayTrip, elapsed: number) {
+  const trip = planPlay(slug, view, old.from, old.trick, old.auto, old.index);
+  trip.ballOrigin = old.ballOrigin;
+  const offset = elapsed - old.approach.duration;
+  const time = offset < 0 ? trip.approach.duration * elapsed / old.approach.duration : trip.approach.duration + offset;
+  return { trip, time };
+}
+
 export function samplePlay(slug: PlayAnimal, view: View, trip: PlayTrip, elapsed: number): PlayStep {
   const { trick, index, approach, route, seconds } = trip;
   const t = clamp((elapsed - approach.duration) / seconds);
   const arrival = approach.duration ? clamp(elapsed / approach.duration) : 1;
+  let along = 0;
   let step: MonkeyStep = { point: { ...trip.to }, phase: 0, stride: 0, action: 0, progress: 0, walking: 0 };
   if (slug === "monkey") {
     step = sampleMonkeyTrip(zooActs.monkey, view, trip.from, approach, Math.min(elapsed, approach.duration)) ?? step;
@@ -147,8 +194,11 @@ export function samplePlay(slug: PlayAnimal, view: View, trip: PlayTrip, elapsed
     const chase = trick === "fetch" ? clamp((arrival - .31) / .69) : arrival;
     step = sampleZooTrip(slug, approach, chase * approach.duration);
   } else if (route) {
-    const along = trick === "fetch" ? clamp((t - .29) / .5) : clamp((t - .06) / .88);
-    step = sampleZooTrip(slug, route, along * route.duration);
+    const travel = trick === "fetch" ? clamp((t - .29) / .5) : clamp((t - .06) / .88);
+    step = sampleZooTrip(slug, route, travel * route.duration);
+    const dx = route.to.x - route.from.x;
+    along = dx ? clamp((step.point.x - route.from.x) / dx) : travel;
+    if (trick === "fetch" && t < .245) step.point.direction = 1;
     if (trick === "tumble") {
       step.walking = 0;
       step.footfalls = undefined;
@@ -159,5 +209,5 @@ export function samplePlay(slug: PlayAnimal, view: View, trip: PlayTrip, elapsed
     step.point.depth = .5 + (trick === "eight" ? .305 * Math.sin(2 * a) : .23 * (1 - Math.cos(a)));
     step.point.direction = Math.cos(a) < 0 ? -1 : 1;
   }
-  return { ...step, action: 0, progress: clamp(elapsed / trip.duration), trick, index, t, approach: arrival };
+  return { ...step, action: 0, progress: clamp(elapsed / trip.duration), trick, index, t, approach: arrival, along };
 }

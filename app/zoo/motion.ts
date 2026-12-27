@@ -15,6 +15,8 @@ type Act = Performance & { habitat: Habitat };
 const gait = (span: number, lift: number, bob: number, swing: number, lead?: number) =>
   ({ span, lift, bob, swing, lead });
 
+export const frogPads = [{ x: 0, depth: .24 }, { x: 1, depth: .86 }] as const;
+
 export const zooActs: Record<AnimalSlug, Act> = {
   dog:       { label: "追彩球",   habitat: "meadow",   seconds: 4.2, pace: 1.25, travel: [.17, .79], gait: gait(46, 8, 1.2, .38, .24) },
   cat:       { label: "扑毛线球", habitat: "meadow",   seconds: 4.3, pace: 1.13, travel: [.26, .69], gait: gait(42, 6.5, .72, .38, .23) },
@@ -26,7 +28,7 @@ export const zooActs: Record<AnimalSlug, Act> = {
   rooster:   { label: "昂首打鸣", habitat: "meadow",   seconds: 3.7, pace: 1.03, gait: gait(29, 7, 1.4, .43) },
   pig:       { label: "拱出萝卜", habitat: "meadow",   seconds: 4.2, pace: .96, gait: gait(31, 5.4, 1, .36, .22) },
   horse:     { label: "扬蹄飞奔", habitat: "meadow",   seconds: 3.6, pace: 1.42, travel: [.17, .87], gait: gait(46, 8, 1.55, .4, .22) },
-  frog:      { label: "跳上荷叶", habitat: "pond",     seconds: 3.9, pace: 1.03, travel: [.04, .84] },
+  frog:      { label: "跳上荷叶", habitat: "pond",     seconds: 3.9, pace: 1.03, travel: [.04, .84], stops: frogPads },
   elephant:  { label: "长鼻喷水", habitat: "savanna",  seconds: 4.5, pace: .7, gait: gait(34, 4, .8, .31, .2) },
   lion:      { label: "仰头吼叫", habitat: "savanna",  seconds: 3.9, pace: 1.04, gait: gait(38, 6.5, 1, .36, .22) },
   rabbit:    { label: "拔萝卜",   habitat: "meadow",   seconds: 4.3, pace: 1.12, travel: [.09, .58] },
@@ -104,6 +106,9 @@ export function sampleZooTrip(slug: AnimalSlug, journey: Journey, elapsed: numbe
     } else if (slug === "fish") {
       p.depth = clamp(p.depth + .16 * Math.sin(t * tau * 2) * envelope);
     } else if (slug === "bee") {
+      if (t < .48 && Math.abs(journey.to.x - journey.from.x) > .01) {
+        p.direction = journey.to.x < journey.from.x ? -1 : 1;
+      }
       p.depth = clamp(p.depth - .24 * arc(t, 0, .55));
     }
   }

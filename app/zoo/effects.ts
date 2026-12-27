@@ -5,7 +5,7 @@ import type { DuckStep } from "./duckDive";
 import type { bindZooFigure } from "./figure";
 import { nectarFlower } from "./garden";
 import { drawGooseGesture } from "./gooseEffects";
-import { hopRoute, inAirOrWater } from "./motion";
+import { frogPads, hopRoute, inAirOrWater } from "./motion";
 import { takeOff, touchdown } from "./sheep";
 import { hold } from "./playPose";
 import { lily, oval, path, place, stroke, type Brush } from "./paint";
@@ -154,12 +154,15 @@ export function drawPondWater(c: Brush, x: number, y: number, size: number, time
 
 function frogWater(c: Brush, box: Box, view: View, trip: Journey | null, step: Step | null, time: number) {
   const u = box.size / 128;
+  const fixed = frogPads.map(point => project(view, point, false));
   function pad(x: number, y: number, opacity: number, splash: number) {
     if (opacity <= 0) return;
     c.save();
     c.globalAlpha = opacity;
     ripple(c, x, y - 4 * u, u, time);
-    lily(c, x, y - 4 * u, 64 * u, false);
+    if (!fixed.some(p => Math.abs(p.cx - x) < 36 * u && Math.abs(p.base - y) < 17 * u)) {
+      lily(c, x, y - 4 * u, 64 * u, false);
+    }
     if (splash > 0 && splash < 1) place(c, x, y, u, () => {
       scatter(c, -46, -3, splash, true);
       scatter(c, 46, -3, splash, true);
@@ -206,21 +209,20 @@ export function drawZooEffects(c: Brush, slug: AnimalSlug, step: Step | null, bo
   c.save();
   c.globalAlpha = Math.min(1, t * 9, (1 - t) * 9);
   const end = project(view, trip.to, inAirOrWater(slug));
-  if (slug === "dog" || slug === "cat") {
-    const yarn = slug === "cat";
+  if (slug === "cat") {
     const start = project(view, trip.from, false);
-    const progress = ease((t - .09) / (yarn ? .56 : .67));
+    const progress = ease((t - .09) / .56);
     const radius = Math.max(11, size * .114);
     // Roll in front of the muzzle, then let the paw catch up on landing.
     const reach = .5 - .22 * ease((t - .53) / .22);
     const lead = cx + toward * (size * reach + radius * Math.sin(progress * Math.PI));
-    const bat = yarn ? toward * ease((t - .77) / .18) * radius * 1.1 : 0;
+    const bat = toward * ease((t - .77) / .18) * radius * 1.1;
     const x = clamp(lead - bat, radius + 4, view.width - radius - 4);
     const y = start.base + (end.base - start.base) * progress;
-    const bounce = (1 - progress) * Math.abs(Math.sin(progress * Math.PI * 3)) * radius * (yarn ? .68 : 2.6);
+    const bounce = (1 - progress) * Math.abs(Math.sin(progress * Math.PI * 3)) * radius * .68;
     oval(c, x, y, radius, radius * .27, "#5b473d42");
-    if (yarn) place(c, x, y, radius / 13, () => stroke(c, "M1 -4Q-9 3 -18 -1T-31 2", "#e3568a", 1.5));
-    place(c, x, y - radius - bounce, radius / 13, () => ball(c, yarn, toward * progress * tau * 1.35));
+    place(c, x, y, radius / 13, () => stroke(c, "M1 -4Q-9 3 -18 -1T-31 2", "#e3568a", 1.5));
+    place(c, x, y - radius - bounce, radius / 13, () => ball(c, true, toward * progress * tau * 1.35));
   } else if (slug === "sheep") {
     place(c, view.width / 2, end.base, u, () => {
       c.globalAlpha = hold(t, 0, .13, .86, 1);
