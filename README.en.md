@@ -21,9 +21,19 @@ An interactive recognition-card app designed for toddlers around 18 to 24 months
 ## How to Use
 
 1. Choose Animals, Vehicles, Fruits, or Dinosaurs at the top of the page.
-2. Tap a card to hear its name, followed by a sound or a description. Each of the 20 dinosaur cards has a distinct, imaginary call. Turn on lessons to hear a short story after the call.
-3. Swipe horizontally or use the arrow buttons to change cards.
-4. Use the sound button in the top-right corner to mute or restore audio.
+2. Tap a character or object to interact with it. Tap the name at the bottom to hear the name and a sound or description. Each of the 20 dinosaur cards has a distinct, imaginary call. Turn on lessons for a short story after the call.
+3. Swipe horizontally from an empty part of the scene or use the arrow buttons to change cards.
+4. Open the parent menu with the sliders at the top right to control sound, lessons, idle voice prompts, weather and lighting. Baby mode is on by default. It keeps the signature actions in the parent menu. Turning it off restores those buttons at the bottom of the scene.
+
+### Playroom and orchard
+
+Tap the gamepad at the top left to explore 14 activities. Listen for an animal or vehicle, play hide-and-seek, decorate a cake, hatch a dinosaur or help the bunny prepare a picnic. The listening, color and dinosaur quizzes start with two choices and add a third in round three.
+
+Tap the speaker below the game to hear the clue again. When muted, tap the star in the same spot to see a pointing hand. The back arrow returns to the game list and then to your original card.
+
+In baby mode, tap a fruit to pick it, tap it on the board for each preparation step, then tap the bunny or plate to serve it. Dragging, swiping, circling and holding still work. Opening the playroom preserves your orchard progress.
+
+### Zoo and Dinosaur Valley
 
 The app opens in a full-screen zoo with 21 animals across a meadow, pond, savanna, bamboo grove, aquarium and open sky. The bird flies above the treetops even when you tap the hills below. Use the theme buttons at the top to switch to vehicles, fruit or Dinosaur Valley.
 

@@ -5,6 +5,7 @@ import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
+import { Family } from "./play/Family";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
 type PlayStage = "name" | "sound" | "lesson";
@@ -260,7 +261,7 @@ export default function Home() {
   };
 
   const playAudio = async () => {
-    if (!speakerOn || typeof window === "undefined") return;
+    if (!speakerOn || typeof window === "undefined" || playStage) return;
     cancelPlayback();
     const session = playbackSession.current;
     setPlayStage("name");
@@ -273,7 +274,7 @@ export default function Home() {
   const greetAnimal = () => {
     if (!speakerOn || !item.audio) return;
     const player = audioPlayer.current;
-    if (!playStage && player && !player.paused && player.getAttribute("src") === item.audio) return;
+    if (player && !player.paused && player.getAttribute("src") === item.audio) return;
     cancelPlayback();
     void playClip(item.audio, .9, playbackSession.current);
   };
@@ -315,32 +316,44 @@ export default function Home() {
     onSound: toggleSpeaker,
     onLesson: toggleLesson,
   };
-  if (category === "fruits") return <FruitOrchard {...explorer} navigation={themeTabs} />;
-  if (category === "vehicles") return (
-    <TrafficTown {...explorer} navigation={themeTabs} onEffect={() => {
-      if (!speakerOn || !item.effect || playStage) return;
-      cancelPlayback();
-      void playClip(item.effect, item.effectVolume ?? .55, playbackSession.current, item.effectDuration);
-    }} />
-  );
-  if (!isDinosaur) return (
-    <AnimalZoo {...explorer} onGreet={greetAnimal} navigation={
-      <>
-        <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
-        <span className="sr-only">{item.name === "大白鹅"
-          ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
-          : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，左右滑动换一只</span>
-        {themeTabs}
-      </>
-    } />
-  );
-  return (
-    <DinosaurValley {...explorer}
-      onExit={() => {
+
+  function renderScene() {
+    if (category === "fruits") return <FruitOrchard {...explorer} navigation={themeTabs} />;
+    if (category === "vehicles") return (
+      <TrafficTown {...explorer} navigation={themeTabs} onEffect={() => {
+        if (!speakerOn || !item.effect || playStage) return;
+        const player = audioPlayer.current;
+        if (player && !player.paused && player.getAttribute("src") === item.effect) return;
         cancelPlayback();
-        setCategory(lastCard.current.category);
-        setIndex(lastCard.current.index);
-      }}
-    />
+        void playClip(item.effect, item.effectVolume ?? .55, playbackSession.current, item.effectDuration);
+      }} />
+    );
+    if (isDinosaur) return (
+      <DinosaurValley {...explorer} navigation={themeTabs}
+        onExit={() => {
+          cancelPlayback();
+          setCategory(lastCard.current.category);
+          setIndex(lastCard.current.index);
+        }}
+      />
+    );
+    return (
+      <AnimalZoo {...explorer} onGreet={greetAnimal} navigation={
+        <>
+          <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
+          <span className="sr-only">{item.name === "大白鹅"
+            ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
+            : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，在空地左右滑动换一只</span>
+          {themeTabs}
+        </>
+      } />
+    );
+  }
+
+  return (
+    <Family library={categories} theme={category} player={audioPlayer}
+      speakerOn={speakerOn} onSound={toggleSpeaker} onStop={cancelPlayback}>
+      {renderScene()}
+    </Family>
   );
 }

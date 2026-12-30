@@ -58,6 +58,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   const actor = get<HTMLButtonElement>(".valley-actor");
   const shadow = get(".valley-shadow");
   const target = get(".valley-target");
+  const guide = root.querySelector<HTMLElement>(".zoo-guide");
   const landmarks = root.querySelector<HTMLCanvasElement>(".zoo-landmarks");
   const zoo = landmarks !== null;
   const parallax = zoo ? [1.9, 1.9, 4.4, 7.1] : [1.9, 4.4, 7.1];
@@ -69,6 +70,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   const brush = fx.getContext("2d")!;
   const props = root.querySelector<HTMLCanvasElement>(".zoo-props")?.getContext("2d");
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
+  let sky: "auto" | "day" | "night" = "auto";
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let renderer: ReturnType<typeof createDinosaurRenderer> = null;
   let slug: DinosaurSlug | AnimalSlug;
@@ -94,12 +96,13 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     const habitat = isAnimal(slug) ? zooActs[slug].habitat : null;
     const shallows = slug === "spinosaurus" ? project(view, { x: .5, depth: 0 }, false) : undefined;
     const tree = slug === "monkey" ? monkeyTree(view) : undefined;
-    const key = [width, height, dark.matches, habitat, shallows?.base, shallows?.size, tree?.branch, tree?.u, tree?.height,
+    const night = sky === "auto" ? dark.matches : sky === "night";
+    const key = [width, height, night, habitat, shallows?.base, shallows?.size, tree?.branch, tree?.u, tree?.height,
       habitat === "garden" || isCub(slug) ? [view.ceiling, view.floor, slug] : "", window.devicePixelRatio].join("/");
     if (backgroundKey === key) return;
     backgroundKey = key;
-    if (habitat) paintZoo(layers, view, dark.matches, habitat, tree);
-    else paintLandscape(layers, width, height, dark.matches, shallows);
+    if (habitat) paintZoo(layers, view, night, habitat, tree);
+    else paintLandscape(layers, width, height, night, shallows);
   }
 
   function resize() {
@@ -135,6 +138,15 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     return isAnimal(slug) ? sampleZooTrip(slug, trip, at) : sampleJourney(slug, trip, at);
   }
 
+  function locateProp(spot?: {x:number; y:number; radius:number}) {
+    if (!guide) return;
+    guide.hidden = !spot || !!options.playStage || !!(journey && !journey.auto);
+    if (guide.hidden || !spot) return;
+    const size = clamp(spot.radius * 2.55, 54, 138);
+    guide.style.width = guide.style.height = size + "px";
+    guide.style.transform = "translate(" + (spot.x-size/2) + "px," + (spot.y-size/2) + "px)";
+  }
+
   function draw() {
     const sound = options.playStage === "sound" ? player.current?.currentTime ?? 0 : undefined;
     const time = reduced.matches ? 0 : clock;
@@ -144,6 +156,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     butterfly = null;
     if (pond) {
       pond.draw(brush, time, sound, props ?? brush);
+      locateProp(pond.flock.lotus);
       dirty = true;
       const tap = pond.flock.target;
       if (tap) target.style.transform = `translate(${tap.x}px,${tap.y}px) translate(-50%,-50%)`;
@@ -183,6 +196,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
       }
       if (props && slug !== "goose") {
         spots = drawPlay(props, brush, slug, view, box, step, journey, sample, lift, time);
+        locateProp(spots[0]);
         dirty = true;
       }
     } else {
@@ -383,6 +397,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
   }
 
   function select(next: DinosaurSlug | AnimalSlug) {
+    locateProp();
     renderer?.destroy();
     renderer = null;
     slug = next;
@@ -437,8 +452,8 @@ export function createValleyStage(root: HTMLElement, player: Player) {
       }
       if (isCub(slug) && cubHit(slug, view, x, y)) return false;
       if (slug === "monkey" && hitsTree(view, x, y)) return false;
-      return paintedAnimal(clientX - 6, clientY) || paintedAnimal(clientX + 6, clientY)
-        || paintedAnimal(clientX, clientY - 6) || paintedAnimal(clientX, clientY + 6);
+      return [-12, 0, 12].some(dx => [-12, 0, 12].some(dy =>
+        (dx || dy) && paintedAnimal(clientX + dx, clientY + dy)));
     }
     if (!mask) return false;
     const rect = actor.getBoundingClientRect();
@@ -452,7 +467,7 @@ export function createValleyStage(root: HTMLElement, player: Player) {
     const reversed = position.direction !== (dinosaurRigs[slug].facing ?? -1);
     const col = Math.floor((left + (right - left) * (reversed ? 1 - u : u) - .04) * maskSize / .92);
     const row = Math.floor((top + (bottom - top) * v - .04) * maskSize / .92);
-    const pad = Math.ceil(7 * maskSize / (.92 * size));
+    const pad = Math.ceil(13 * maskSize / (.92 * size));
     for (let y = Math.max(0, row - pad); y <= Math.min(maskSize - 1, row + pad); y++) {
       for (let x = Math.max(0, col - pad); x <= Math.min(maskSize - 1, col + pad); x++) {
         if (mask.pixels[(y * maskSize + x) * 4 + 3] > 45) return true;
@@ -472,6 +487,15 @@ export function createValleyStage(root: HTMLElement, player: Player) {
 
   return {
     select, hit,
+    setSky(value: typeof sky) {
+      sky = value;
+      if (slug) paint();
+    },
+    landmark(clientX: number, clientY: number) {
+      const rect = root.getBoundingClientRect();
+      const x = clientX - rect.left, y = clientY - rect.top;
+      return isCub(slug) ? !!cubHit(slug, view, x, y) : slug === "monkey" && hitsTree(view, x, y);
+    },
     options(next: StageOptions) {
       if (next.catalog || (next.paused && !options.paused)) pond?.flock.pause();
       options = next;

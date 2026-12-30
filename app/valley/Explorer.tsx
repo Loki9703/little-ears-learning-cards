@@ -8,10 +8,12 @@ import { gooseActions, type GooseVisitor } from "../zoo/goose";
 import { createValleyStage, type StageOptions } from "./stage";
 import { actionLabel, playbook, type PlayAnimal } from "../zoo/playbook";
 import type { PropHit } from "../zoo/play";
-import ExplorerControls, { Icon } from "./ExplorerControls";
+import ExplorerControls, { Icon, type Panel } from "./ExplorerControls";
+import { pageSwipe } from "../play/touch";
+import { useFamily } from "../play/useFamily";
 
 type Card = { name: string; pinyin: string; sound: string; feature?: string; prompt: string };
-type Press = { x: number; y: number; hit: boolean | GooseVisitor | PropHit };
+type Press = { id: number; x: number; y: number; hit: boolean | GooseVisitor | PropHit; landmark: boolean };
 export type ExplorerProps = {
   items: Card[];
   index: number;
@@ -41,6 +43,7 @@ type SceneProps = ExplorerProps & {
 export function Explorer({ species, slug, navigation, onGreet, action, audio, children, thumbnail,
   items, index, speakerOn, lessonOn, playStage, player, onPlay, onStop, onSelect, onExit, onSound, onLesson }: SceneProps) {
   const zoo = species === "动物";
+  const { sky } = useFamily();
   const flock = slug === "duck";
   const animal = zoo && slug !== "goose" ? slug as PlayAnimal : null;
   const title = zoo ? "动物园" : "恐龙谷";
@@ -49,7 +52,8 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
   const actions = useRef<HTMLDialogElement>(null);
   const stage = useRef<ReturnType<typeof createValleyStage> | null>(null);
   const gesture = useRef<Press | null>(null);
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const open = panel !== null;
   const [paused, setPaused] = useState(false);
   const item = items[index];
   const next = (amount: number) => onSelect((index + amount + items.length) % items.length);
@@ -61,7 +65,14 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
   }, [player]);
 
   useEffect(() => { gesture.current = null; stage.current?.select(slug); }, [slug]);
+  useEffect(() => { stage.current?.setSky(sky); }, [sky]);
   useEffect(() => { stage.current?.options({ paused, catalog: open, playStage }); }, [paused, open, playStage]);
+  useEffect(() => {
+    const dialog = actions.current;
+    if (panel !== "actions" || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [panel]);
 
   const call = (point?: { x: number; y: number }) => {
     stage.current?.call(point);
@@ -81,20 +92,20 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     const { clientX: x, clientY: y } = event;
-    gesture.current = { x, y, hit: stage.current?.hit(x, y) ?? false };
+    gesture.current = { id: event.pointerId, x, y, hit: stage.current?.hit(x, y) ?? false, landmark: !!stage.current?.landmark(x, y) };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const up = (event: PointerEvent<HTMLDivElement>) => {
     const point = gesture.current;
-    if (!point || !event.isPrimary) return;
+    if (!point || point.id !== event.pointerId) return;
     gesture.current = null;
     const dx = event.clientX - point.x;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(event.clientY - point.y)) {
+    if (pageSwipe(dx, event.clientY - point.y, !!point.hit || point.landmark)) {
       next(dx < 0 ? 1 : -1);
     } else if (point.hit) {
       tapActor(point);
     } else {
-      stage.current?.walk(event.clientX, event.clientY);
+      stage.current?.walk(point.landmark ? point.x : event.clientX, point.landmark ? point.y : event.clientY);
     }
   };
 
@@ -112,12 +123,16 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
 
   return (
     <main className={zoo ? "dino-valley zoo-world" : "dino-valley"} ref={root} aria-label={title}
+      data-frozen={paused || open}
       data-dinosaur={zoo ? undefined : slug} data-animal={zoo ? slug : undefined} data-reading={zoo && playStage ? true : undefined}>
-      <div className="valley-field" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { gesture.current = null; }}>
+      <div className="valley-field" onPointerDown={down} onPointerUp={up} onPointerCancel={event => {
+        if (gesture.current?.id === event.pointerId) gesture.current = null;
+      }}>
         <canvas className="valley-plane" aria-hidden="true" />
         {zoo && <canvas className="valley-plane zoo-landmarks" aria-hidden="true" />}
         <canvas className="valley-plane" aria-hidden="true" />
         <span className="valley-target" aria-hidden="true" />
+        {zoo && <span className="zoo-guide" aria-hidden="true" hidden />}
         <span className="valley-shadow" aria-hidden="true" />
         {zoo && <canvas className="zoo-props" aria-hidden="true" />}
         <button type="button" className="valley-actor"
@@ -138,13 +153,13 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
         <canvas className="valley-plane" aria-hidden="true" />
       </div>
 
-      <ExplorerControls {...{ species, title, navigation, thumbnail, open, setOpen, paused, setPaused,
+      <ExplorerControls {...{ species, title, navigation, thumbnail, panel, setPanel, paused, setPaused,
         callLabel, caption, items, index, speakerOn, lessonOn, playStage, onStop, onSelect, onExit, onSound, onLesson }}
         hint={audio.hint} onCall={() => call()}>
         {isCub(slug) ? <div className="valley-action cub-actions">
           {primary}
           <button type="button" aria-label={item.name + "的更多动作"} aria-haspopup="dialog"
-            onClick={() => actions.current?.showModal()}><Icon name="right" /></button>
+            onClick={() => setPanel("actions")}><Icon name="right" /></button>
         </div> : primary}
         {flock && <button type="button" className="valley-action duck-dive" aria-label="小鸭的专属动作，潜水抓鱼"
           onClick={() => { onStop(); stage.current?.perform("dive"); }}>
@@ -153,14 +168,15 @@ export function Explorer({ species, slug, navigation, onGreet, action, audio, ch
       </ExplorerControls>
 
       {isCub(slug) && <dialog ref={actions} className="cub-choices" aria-label={item.name + "的动作"}
-        onClick={e => { if (e.target === e.currentTarget) actions.current?.close(); }}>
+        onCancel={() => setPanel(null)}
+        onClick={e => { if (e.target === e.currentTarget) setPanel(null); }}>
         <div>
           <div className="valley-title"><strong>{item.name}的动作</strong>
-            <button type="button" aria-label="关闭动作选择" onClick={() => actions.current?.close()}><Icon name="close" /></button>
+            <button type="button" aria-label="关闭动作选择" onClick={() => setPanel(null)}><Icon name="close" /></button>
           </div>
           <div className="cub-options">
             {choices[slug].map(key => <button type="button" key={key} onClick={() => {
-              actions.current?.close();
+              setPanel(null);
               onStop();
               stage.current?.perform(key);
             }}><span aria-hidden="true">{cubActions[key].icon}</span>{cubActions[key].label}</button>)}

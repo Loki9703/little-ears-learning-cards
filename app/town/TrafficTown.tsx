@@ -12,8 +12,10 @@ import {
   type Ref,
 } from "react";
 import { useChime } from "../valley/useChime";
+import { pageSwipe, tapSlop } from "../play/touch";
+import { useFamily } from "../play/useFamily";
 import type { ExplorerProps } from "../valley/Explorer";
-import ExplorerControls, { Icon } from "../valley/ExplorerControls";
+import ExplorerControls, { Icon, type Panel } from "../valley/ExplorerControls";
 import { VehicleArt } from "./Fleet";
 import { StationEffects, Trails } from "./Interactions";
 import { Scenery } from "./Scenery";
@@ -207,7 +209,7 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
   function steer(event: PointerEvent<HTMLDivElement>) {
     const p = press.current;
     if (!p || event.pointerId !== p.id || p.command !== "actor") return;
-    if (!p.aim && Math.hypot(p.x - event.clientX, p.y - event.clientY) < 7) return;
+    if (!p.aim && Math.hypot(p.x - event.clientX, p.y - event.clientY) < tapSlop) return;
     const box = event.currentTarget.getBoundingClientRect();
     const aim = roadPoint(
       route,
@@ -242,7 +244,7 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
       }
       return command(start.aim);
     }
-    if (start.command === undefined && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy))
+    if (pageSwipe(dx, dy, start.command !== undefined))
       return onSwipe(dx < 0 ? 1 : -1);
     if (start.command === "actor") return command("actor");
     if (start.command !== undefined) return command(start.command === "0" ? 0 : 1);
@@ -274,7 +276,8 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
       onPointerDown={down}
       onPointerMove={steer}
       onPointerUp={up}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        if (press.current?.id !== event.pointerId) return;
         const aim = press.current?.aim;
         press.current = null;
         if (aim) command(aim);
@@ -381,7 +384,8 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
               if (!event.detail) command(side);
             }}
           >
-            <span style={{ left: offset * l.scale, top: (signY - fieldY) * l.scale }}>{place}</span>
+            <span data-guide={r.phase === "rest" && r.next === side || undefined}
+              style={{ left: offset * l.scale, top: (signY - fieldY) * l.scale }}>{place}</span>
           </button>
         );
       })}
@@ -391,8 +395,8 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
         data-command="actor"
         aria-label={`点${name}，${route.tap}`}
         style={{
-          width: f.hit.width * l.scale,
-          height: f.height * s * l.scale,
+          width: f.hit.width * l.scale + (f.hit.width < f.width * s - 0.01 ? 0 : 16),
+          height: f.height * s * l.scale + 10,
           left: f.hit.x * l.scale,
           top: y * l.scale,
           ...(f.hit.width < f.width * s - 0.01
@@ -409,7 +413,9 @@ function Field({ route, name, paused, open, sound, control, onAction, onSwipe, o
 
 export default function TrafficTown({ navigation, onEffect, ...props }: Props) {
   const { items, index, speakerOn, lessonOn, playStage, onPlay, onSelect } = props;
-  const [open, setOpen] = useState(false);
+  const { playing } = useFamily();
+  const [panel, setPanel] = useState<Panel>(null);
+  const open = panel !== null;
   const [paused, setPaused] = useState(false);
   const [action, setAction] = useState("");
   const control = useRef<() => void>(null);
@@ -426,7 +432,7 @@ export default function TrafficTown({ navigation, onEffect, ...props }: Props) {
     >
       <h1 className="sr-only">小耳朵点点乐 · 交通小镇 · {route.scene}</h1>
       <span className="sr-only">点场景移动，拖车身驾驶，点车身听声音，点两边的地点互动。左右滑动空地换车。</span>
-      <TownSymbols />
+      {!playing && <TownSymbols />}
       <Field
         key={route.id}
         name={item.name}
@@ -437,7 +443,7 @@ export default function TrafficTown({ navigation, onEffect, ...props }: Props) {
       />
       <ExplorerControls
         {...props}
-        {...{ navigation, open, setOpen, paused, setPaused, caption }}
+        {...{ navigation, panel, setPanel, paused, setPaused, caption }}
         species="车辆"
         title="交通小镇"
         hint="正在听交通工具的声音"

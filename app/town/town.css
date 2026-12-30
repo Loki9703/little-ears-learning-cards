@@ -89,7 +89,6 @@
 }
 .traffic-town .town-stop span {
   position: relative;
-  transition: top 0.24s ease-out;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -161,6 +160,9 @@
   transform: translateX(calc(150px * var(--barrier)));
 }
 @media (prefers-reduced-motion: no-preference) {
+  .traffic-town .town-stop span {
+    transition: top 0.24s ease-out;
+  }
   .traffic-town .town-wheel {
     animation: town-spin 60s linear infinite;
   }

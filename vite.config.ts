@@ -44,6 +44,22 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    // Cache the static play scenes independently of the game logic. They stay
+    // in the initial module graph, so opening a game needs no new script.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [{ name: "play-art", test: /\/app\/play\/(?:PicnicArt|Scenery)\.tsx$/ }],
+              },
+            },
+          },
+        },
+      },
+    },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,

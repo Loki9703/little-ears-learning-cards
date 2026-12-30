@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type Dispatch, type SetStateAction, type ReactNode } from "react";
 import type { ExplorerProps } from "./Explorer";
+import { useFamily } from "../play/useFamily";
 import "./valley.css";
 
 const icons = {
@@ -38,13 +39,15 @@ export function Icon({ name }: { name: keyof typeof icons }) {
   );
 }
 
+export type Panel = "parents" | "catalog" | "actions" | null;
+
 type ControlsProps = Omit<ExplorerProps, "player" | "onPlay"> & {
   species: "动物" | "恐龙" | "车辆" | "水果";
   title: string;
   navigation?: ReactNode;
   thumbnail: (name: string) => ReactNode;
-  open: boolean;
-  setOpen: (open: boolean) => void;
+  panel: Panel;
+  setPanel: (panel: Panel) => void;
   paused: boolean;
   setPaused: Dispatch<SetStateAction<boolean>>;
   callLabel: string;
@@ -60,8 +63,8 @@ export default function ExplorerControls({
   title,
   navigation,
   thumbnail,
-  open,
-  setOpen,
+  panel,
+  setPanel,
   paused,
   setPaused,
   callLabel,
@@ -82,6 +85,8 @@ export default function ExplorerControls({
   onLesson,
 }: ControlsProps) {
   const catalog = useRef<HTMLDialogElement>(null);
+  const parents = useRef<HTMLDialogElement>(null);
+  const { baby, hints, update, weather, sky, play } = useFamily();
   const vehicle = species === "车辆";
   const unit = vehicle || species === "水果" ? "种" : "只";
   const noun = unit + (vehicle ? "交通工具" : species);
@@ -91,17 +96,17 @@ export default function ExplorerControls({
   const next = (amount: number) => onSelect((index + amount + items.length) % items.length);
 
   useEffect(() => {
-    const dialog = catalog.current!;
-    if (open) {
-      dialog.showModal();
-      dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
-    } else dialog.close();
-  }, [open]);
+    const dialog = panel === "catalog" ? catalog.current : panel === "parents" ? parents.current : null;
+    if (!dialog) return;
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    return () => dialog.close();
+  }, [panel]);
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (
-        open ||
+        panel ||
         (event.target instanceof Element && event.target.closest("dialog")) ||
         event.metaKey ||
         event.ctrlKey ||
@@ -123,15 +128,80 @@ export default function ExplorerControls({
       window.removeEventListener("keydown", handleKey);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [open, index, items.length, onSelect, onExit, onStop]);
+  }, [panel, index, items.length, onSelect, onExit, onStop]);
 
   return (
     <>
-      <header className="valley-header">
-        <div>
+      <header className="valley-header family-header" data-speaking={!!playStage}>
+        <button className="play-door" type="button" aria-label="玩一玩" onClick={play}>
+          <svg width="31" height="29" aria-hidden="true" viewBox="0 0 36 32">
+            <path
+              d="M5 9Q8 4 14 6H22Q29 4 31 10L34 23Q34 31 28 28L22 22H14L8 28Q1 30 2 23Z"
+              fill="#fffbee"
+              stroke="#674225"
+              strokeWidth="2.4"
+            />
+            <path d="M7 15H15M11 11V19" stroke="#31867d" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="23" cy="16" r="2.5" fill="#ef6355" />
+            <circle cx="28" cy="12" r="2.5" fill="#f9ad2e" />
+          </svg>
+          <span>玩一玩</span>
+        </button>
+        {navigation}
+        <button
+          type="button"
+          className="parent-door"
+          aria-label="家长菜单"
+          aria-haspopup="dialog"
+          onClick={() => {
+            onStop();
+            setPanel("parents");
+          }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="24"
+            height="24"
+            stroke="currentColor"
+            fill="none"
+            strokeLinecap="round"
+            strokeWidth="2.2"
+            aria-hidden="true"
+          >
+            <path d="M4 6H20M4 12H20M4 18H20" />
+            <path strokeWidth="4.5" d="M9 5V7M15 11V13M8 17V19" />
+          </svg>
+        </button>
+      </header>
+      <dialog className="family-panel" ref={parents} aria-label="家长菜单" onCancel={() => setPanel(null)}>
+        <div className="valley-title">
+          <strong>家长菜单</strong>
+          <button type="button" aria-label="返回探索" onClick={() => setPanel(null)}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="family-grid">
+          <button type="button" aria-pressed={baby} onClick={() => update({ baby: !baby })}>
+            宝宝模式 {baby ? "开" : "关"}
+          </button>
+          <button type="button" aria-pressed={hints} onClick={() => update({ hints: !hints })}>
+            空闲语音 {hints ? "开" : "关"}
+          </button>
+          <button type="button" aria-label={speakerOn ? "关闭声音" : "打开声音"} onClick={onSound}>
+            <Icon name={speakerOn ? "volume" : "mute"} />
+            声音{speakerOn ? "开" : "关"}
+          </button>
           {onExit && (
-            <button type="button" aria-label="返回学习卡片" onClick={onExit}>
+            <button
+              type="button"
+              aria-label="返回学习卡片"
+              onClick={() => {
+                setPanel(null);
+                onExit();
+              }}
+            >
               <Icon name="back" />
+              返回
             </button>
           )}
           <button
@@ -139,10 +209,10 @@ export default function ExplorerControls({
             className="valley-index"
             aria-label={`${species}图鉴，第 ${index + 1} ${unit}，共 ${items.length} ${unit}`}
             aria-haspopup="dialog"
-            aria-expanded={open}
+            aria-expanded={panel === "catalog"}
             onClick={() => {
               onStop();
-              setOpen(true);
+              setPanel("catalog");
             }}
           >
             <Icon name="grid" />
@@ -151,9 +221,6 @@ export default function ExplorerControls({
               {String(index + 1).padStart(2, "0")} / {items.length}
             </small>
           </button>
-        </div>
-        {navigation}
-        <div>
           <button
             type="button"
             className="valley-lesson"
@@ -164,17 +231,50 @@ export default function ExplorerControls({
             <Icon name="bulb" />
             <span>讲解</span>
           </button>
-          <button type="button" aria-label={speakerOn ? "关闭声音" : "打开声音"} onClick={onSound}>
-            <Icon name={speakerOn ? "volume" : "mute"} />
+          <button
+            type="button"
+            aria-label={autoText}
+            onClick={() => {
+              if (onDemonstrate) onDemonstrate();
+              else setPaused((v) => !v);
+              setPanel(null);
+            }}
+          >
+            <Icon name={paused || onDemonstrate ? "play" : "pause"} />
+            {autoText}
           </button>
         </div>
-      </header>
+        {baby && (
+          <div
+            className="family-actions"
+            onClickCapture={(event) => {
+              if ((event.target as Element).closest("button")) setPanel(null);
+            }}
+          >
+            {children}
+          </div>
+        )}
+        <div className="family-options" role="group" aria-label="昼夜">
+          {(["auto", "day", "night"] as const).map((key, i) => (
+            <button key={key} type="button" aria-pressed={key === sky} onClick={() => update({ sky: key })}>
+              {["跟随系统", "白天", "夜晚"][i]}
+            </button>
+          ))}
+        </div>
+        <div className="family-options" role="group" aria-label="天气">
+          {(["clear", "rain", "snow"] as const).map((key, i) => (
+            <button key={key} type="button" aria-pressed={key === weather} onClick={() => update({ weather: key })}>
+              {["晴天", "小雨", "飘雪"][i]}
+            </button>
+          ))}
+        </div>
+      </dialog>
 
       <footer className="valley-footer">
         <button type="button" className="valley-prev" aria-label={"上一" + noun} onClick={() => next(-1)}>
           <Icon name="left" />
         </button>
-        {children}
+        {!baby && children}
         <button type="button" className="valley-call" aria-label={callLabel + "，" + item.pinyin} onClick={onCall}>
           <span className="valley-word" aria-live="polite">
             {playStage === "sound" && <span className="sr-only">{hint}</span>}
@@ -185,23 +285,25 @@ export default function ExplorerControls({
             <Icon name={playStage ? "audio" : "play"} />
           </span>
         </button>
-        <button
-          type="button"
-          className="valley-auto"
-          aria-label={autoText}
-          title={autoText}
-          aria-pressed={!paused && !onDemonstrate}
-          onClick={onDemonstrate ?? (() => setPaused((value) => !value))}
-        >
-          <Icon name={paused || onDemonstrate ? "play" : "pause"} />
-          <span>{autoText}</span>
-        </button>
+        {!baby && (
+          <button
+            type="button"
+            className="valley-auto"
+            aria-label={autoText}
+            title={autoText}
+            aria-pressed={!paused && !onDemonstrate}
+            onClick={onDemonstrate ?? (() => setPaused((value) => !value))}
+          >
+            <Icon name={paused || onDemonstrate ? "play" : "pause"} />
+            <span>{autoText}</span>
+          </button>
+        )}
         <button type="button" className="valley-next" aria-label={"下一" + noun} onClick={() => next(1)}>
           <Icon name="right" />
         </button>
       </footer>
 
-      <dialog className="valley-catalog" aria-label={species + "图鉴"} ref={catalog} onCancel={() => setOpen(false)}>
+      <dialog className="valley-catalog" aria-label={species + "图鉴"} ref={catalog} onCancel={() => setPanel(null)}>
         <div className="valley-title">
           <strong>{species}图鉴</strong>
           {species !== "恐龙" && (
@@ -209,11 +311,11 @@ export default function ExplorerControls({
               内容来源与许可说明
             </a>
           )}
-          <button type="button" aria-label={"返回" + title} onClick={() => setOpen(false)}>
+          <button type="button" aria-label={"返回" + title} onClick={() => setPanel(null)}>
             <Icon name="close" />
           </button>
         </div>
-        {open && (
+        {panel === "catalog" && (
           <div className="valley-choices">
             {items.map((entry, n) => (
               <button
@@ -222,7 +324,7 @@ export default function ExplorerControls({
                 aria-current={n === index}
                 onClick={() => {
                   onSelect(n);
-                  setOpen(false);
+                  setPanel(null);
                 }}
               >
                 {thumbnail(entry.name)}

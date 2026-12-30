@@ -9,7 +9,7 @@ import { Explorer, type ExplorerProps } from "../valley/Explorer";
 import { zooActs } from "./motion";
 import "./zoo.css";
 
-function Animal({ slug }: { slug: AnimalSlug }) {
+export function Animal({ slug }: { slug: AnimalSlug }) {
   if (slug === "dog") return <DogIllustration />;
   if (slug === "cat") return <CatIllustration />;
   return <AnimalArt slug={slug} />;

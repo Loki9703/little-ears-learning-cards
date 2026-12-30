@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useChime } from "../valley/useChime";
 import type { ExplorerProps } from "../valley/Explorer";
-import ExplorerControls, { Icon } from "../valley/ExplorerControls";
+import ExplorerControls, { Icon, type Panel } from "../valley/ExplorerControls";
 import PlaySymbols from "../town/Symbols";
 import { FruitColors, Whole } from "./FruitArt";
 import { gardenFor, orchardLayout, slots, type Point, type Slot } from "./garden";
@@ -29,7 +29,9 @@ import {
   type Harvest,
 } from "./harvest";
 import Picnic, { type Drag } from "./Picnic";
-import { gesture, grapeAt, strokeAt, type Stroke } from "./gestures";
+import { gesture, grapeAt, strokeAt, tapStep, type Stroke } from "./gestures";
+import { pageSwipe, tapSlop } from "../play/touch";
+import { useFamily } from "../play/useFamily";
 import "./orchard.css";
 
 type Props = Omit<ExplorerProps, "player" | "onExit"> & { navigation: ReactNode };
@@ -56,9 +58,11 @@ export default function FruitOrchard(props: Props) {
 
 function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<React.SetStateAction<boolean>> }) {
   const { items, index, paused, onSelect, onPlay, lessonOn, playStage, speakerOn } = props;
+  const { baby, playing } = useFamily();
   const item = items[index],
     g = gardenFor(item.name);
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const open = panel !== null;
   const [hidden, setHidden] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [game, setGame] = useState(() => fresh());
@@ -72,6 +76,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
   const enableAudio = useChime(speakerOn && !quiet, game.demo ? undefined : tunes[game.phase]);
   const discovering = game.phase === "ready" || game.phase === "serve" || game.plated;
   const narrated = useRef(false);
+  const discovery = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     if (!discovering) {
       narrated.current = false;
@@ -79,10 +84,11 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
     }
     if (game.demo) narrated.current = true;
     if (quiet || !speakerOn || narrated.current) return;
-    const clip = new Audio("/audio/discoveries/" + g.id + ".wav");
+    const clip = discovery.current!;
     clip.volume = 0.83;
     const timer = window.setTimeout(() => {
       narrated.current = true;
+      clip.currentTime = 0;
       void clip.play().catch(() => {});
     }, 170);
     return () => {
@@ -127,7 +133,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
   }, []);
 
   const frozen = open || hidden || !!drag || scrub !== null;
-  const autoOff = paused || !!playStage;
+  const autoOff = paused || !!playStage || (baby && game.phase === "idle");
   const run = !frozen && running(game, autoOff, reduced);
   const idle = game.phase === "idle";
   useEffect(() => {
@@ -183,7 +189,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       id: e.pointerId,
       hit,
       moved: false,
-      stamp: performance.now(),
+      stamp: e.timeStamp,
       value: game.work,
       stroke:
         hit === "next" && game.phase === "whole" ? { start, last: start, work: game.work, distance: 0 } : undefined,
@@ -206,7 +212,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
   function move(e: PointerEvent<HTMLDivElement>) {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
-    if (Math.hypot(p.x - e.clientX, p.y - e.clientY) < 6 && !p.moved) return;
+    if (Math.hypot(p.x - e.clientX, p.y - e.clientY) < tapSlop && !p.moved) return;
     p.moved = true;
     const point = localPoint(e);
     if (p.stroke) {
@@ -216,27 +222,37 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
         cancel();
         return;
       }
-      p.value = Math.max(p.value, strokeAt(g.id, p.stroke, relative(point), performance.now() - p.stamp));
+      p.value = Math.max(p.value, strokeAt(g.id, p.stroke, relative(point), e.timeStamp - p.stamp));
       setScrub(p.value);
     } else if (p.hit && p.hit !== "share" && (p.hit !== "next" || game.phase === "ready")) {
-      p.drag = { bite: p.hit === "next", slot: p.hit === "next" ? game.slot : (Number(p.hit) as Slot), point };
+      p.drag = {
+        bite: p.hit === "next",
+        slot: p.hit === "next" ? game.slot : (Number(p.hit) as Slot),
+        point,
+      };
       setDrag(p.drag);
     }
   }
   function finishStroke(amount: number, picked = game.picked) {
-    setGame({ ...game, phase: amount >= 0.999 ? "ready" : "whole", picked, work: amount, elapsed: 0, demo: false });
+    setGame({
+      ...game,
+      phase: amount >= 0.999 ? "ready" : "whole",
+      picked,
+      work: amount,
+      elapsed: 0,
+      demo: false,
+    });
   }
   function up(e: PointerEvent<HTMLDivElement>) {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
-    if (Math.hypot(dx, dy) >= 6) move(e);
+    if (Math.hypot(dx, dy) >= tapSlop) move(e);
     if (!press.current) return;
     cancel();
     if (!p.hit) {
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy))
-        onSelect((index + items.length + (dx > 0 ? -1 : 1)) % items.length);
+      if (pageSwipe(dx, dy, false)) onSelect((index + items.length + (dx > 0 ? -1 : 1)) % items.length);
       return;
     }
     if (p.drag) {
@@ -244,8 +260,11 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       const { slot, point, bite } = p.drag;
       setGame((prev) => drop(prev, slot, point, l, bite));
     } else if (p.stroke) {
-      // The action button can demonstrate a whole recipe. On the board only
-      // advance by what the child actually did, even on a very short press.
+      if (baby && !p.moved && (g.id !== "lemon" || p.value === game.work || e.timeStamp - p.stamp < 350)) {
+        const next = tapStep(g.id, game.work, p.stroke.start, game.picked);
+        finishStroke(next.work, next.picked);
+        return;
+      }
       let picked = game.picked;
       if (g.id === "grape") {
         const i = grapeAt(p.stroke.start, picked);
@@ -260,8 +279,8 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
     const style: CSSProperties = {
       left: pos.x * l.scale,
       top: pos.y * l.scale,
-      width: w * l.scale,
-      height: h * l.scale,
+      width: w * l.scale + (typeof cmd === "number" ? 14 : 0),
+      height: h * l.scale + (typeof cmd === "number" ? 14 : 0),
     };
     return (
       <button
@@ -270,9 +289,23 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
         style={style}
         type="button"
         data-hit={cmd}
+        data-guide={
+          (baby &&
+            !game.demo &&
+            !drag &&
+            scrub === null &&
+            ((idle && cmd === game.slot) ||
+              (game.phase === "whole" && cmd === "next") ||
+              (game.phase === "ready" && cmd === "share"))) ||
+          undefined
+        }
         aria-label={label}
         onClick={(e) => {
-          if (!e.detail) act(cmd);
+          if (e.detail) return;
+          if (baby && game.phase === "whole" && cmd === "next") {
+            const next = tapStep(g.id, game.work, { x: 0, y: 0 }, game.picked);
+            finishStroke(next.work, next.picked);
+          } else act(cmd);
         }}
       />
     );
@@ -285,12 +318,24 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
   const manualWait = !game.demo && !game.share && (game.phase === "whole" || game.phase === "ready");
   const playDemo = () => {
     props.setPaused(false);
-    setGame((prev) => (reduced ? interact(prev, "share") : resume(prev)));
+    setGame((prev) => {
+      if (reduced) return interact(prev, "share");
+      return prev.phase === "idle" ? { ...interact(prev, "next"), demo: true } : resume(prev);
+    });
   };
   const showFact = state.phase === "ready" || state.phase === "serve" || state.phase === "happy";
   const tallAction = game.phase === "whole" && game.work > 0 && ["pear", "lemon", "grape", "blueberry"].includes(g.id);
   const instruction = state.phase === "whole" ? gesture(g.id, state.work) : null;
-  const signs = { up: "↑", down: "↓", across: "↔", open: "↔", turn: "↻", rub: "⇆", berries: "●", hold: "◉" };
+  const signs = {
+    up: "↑",
+    down: "↓",
+    across: "↔",
+    open: "↔",
+    turn: "↻",
+    rub: "⇆",
+    berries: "●",
+    hold: "◉",
+  };
   const noteBottom = l.h - Math.min(l.bottom - 4 / l.scale, b.y + 38 * b.s);
   return (
     <main
@@ -301,6 +346,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       ref={root}
     >
       <h1 className="sr-only">小耳朵点点乐 · 互动果园 · {g.scene}</h1>
+      <audio ref={discovery} src={"/audio/discoveries/" + g.id + ".wav"} preload="none" hidden />
       <span className="sr-only">
         点水果或拖到篮子里，按提示动手做，点小兔一起摆盘。点名字听点读，左右滑动空地换水果。
       </span>
@@ -314,14 +360,14 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
           : instruction && (
               <>
                 <span aria-hidden="true" className="orchard-direction">
-                  {signs[instruction[0]]}
+                  {baby ? "👆" : signs[instruction[0]]}
                 </span>
-                {instruction[1]}
+                {baby ? "点点" + item.name : instruction[1]}
               </>
             )}
       </div>
-      <PlaySymbols />
-      <FruitColors />
+      {!playing && <PlaySymbols />}
+      {!playing && <FruitColors />}
       <div
         className="valley-field orchard-field"
         aria-label={g.scene}
@@ -329,7 +375,9 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={cancel}
+        onPointerCancel={(e) => {
+          if (press.current?.id === e.pointerId) cancel();
+        }}
       >
         <Picnic l={l} g={g} game={state} drag={drag} reduced={reduced} />
         {slots.map((i) =>
@@ -350,9 +398,9 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
         {...props}
         species="水果"
         title="互动果园"
-        open={open}
-        setOpen={setOpen}
-        onDemonstrate={manualWait || (paused && !game.demo && game.phase !== "idle") ? playDemo : undefined}
+        panel={panel}
+        setPanel={setPanel}
+        onDemonstrate={(baby && idle) || manualWait || (paused && !game.demo && !idle) ? playDemo : undefined}
         hint="正在认识外形特征"
         caption={caption}
         onCall={() => (speakerOn ? onPlay() : act("next"))}

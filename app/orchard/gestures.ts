@@ -63,6 +63,25 @@ export function gesture(id: Fruit, work: number): Gesture {
   }
 }
 export type Stroke = { start: Point; last: Point; work: number; distance: number };
+
+// Use the same boundaries as a manual gesture, including a partially peeled fruit.
+export function tapStep(id: Fruit, work: number, point: Point, picked: number[] = []) {
+  if (id !== "grape") return { work: gesture(id, work)[2] };
+  let berry = grapeAt(point, picked);
+  if (berry < 0) {
+    const rise = grapeRise(picked.length / grapeSites.length);
+    let nearest = Infinity;
+    grapeSites.forEach(([x, y], i) => {
+      const distance = Math.hypot(point.x - x, point.y + rise - y);
+      if (!picked.includes(i) && distance < nearest) {
+        berry = i;
+        nearest = distance;
+      }
+    });
+  }
+  const next = berry < 0 ? picked : [...picked, berry];
+  return { work: next.length / grapeSites.length, picked: next };
+}
 export function strokeAt(id: Fruit, trace: Stroke, pt: Point, ms: number) {
   const { start, last, work } = trace;
   const [motion, , limit, length] = gesture(id, work);

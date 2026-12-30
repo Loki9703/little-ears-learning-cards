@@ -6,7 +6,7 @@ import { performances } from "./motion";
 
 const slugFor = (name: string) => dinosaurIllustrationByName[name as keyof typeof dinosaurIllustrationByName];
 
-export default function DinosaurValley(props: ExplorerProps) {
+export default function DinosaurValley(props: ExplorerProps & {navigation?: React.ReactNode}) {
   const slug = slugFor(props.items[props.index].name);
   return (
     <Explorer {...props} species="恐龙" slug={slug} action={performances[slug].label}

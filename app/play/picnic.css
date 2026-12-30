@@ -1,0 +1,451 @@
+.outing .picnic {
+  width: 100%;
+  box-shadow:
+    0 7px 0 #ffe6ab,
+    0 14px 26px #2a664039;
+  outline: 6px solid #fff7de;
+  --sky: light-dark(#87dbf4, #344572);
+  --mist: light-dark(#fff7cb, #e5b6a4);
+  --cloud: light-dark(#fffef0, #b9c3e6);
+  --far: light-dark(#7dcfbb, #6388a3);
+  --hill: light-dark(#7dcf87, #539c88);
+  --grass: light-dark(#b7e96e, #8ecb73);
+  --lawn: light-dark(#80cf65, #54a977);
+  --road: light-dark(#f8c979, #daaa69);
+  --edge: light-dark(#fff2be, #ffd686);
+  --view: 1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: clamp(18px, 3vw, 38px);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--sky);
+  line-height: 0;
+}
+.outing .world {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.outing .daylight {
+  opacity: var(--view);
+}
+.outing .moon {
+  opacity: calc(1 - var(--view));
+}
+@media (prefers-color-scheme: dark) {
+  .outing .picnic {
+    --view: 0;
+  }
+}
+[data-sky="day"] .outing .picnic {
+  --view: 1;
+}
+[data-sky="night"] .outing .picnic {
+  --view: 0;
+}
+
+.outing .picnic button.spot {
+  cursor: pointer;
+  display: block;
+  position: absolute;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  border-radius: 25%;
+  background: transparent;
+  margin: 0;
+  touch-action: none;
+  min-width: 0;
+  min-height: 0;
+}
+.outing .apple {
+  left: 0;
+  top: 12%;
+  width: 23.5%;
+  height: 39%;
+}
+.outing .orange {
+  left: 23.5%;
+  top: 8%;
+  width: 23.5%;
+  height: 39%;
+}
+.outing .ride {
+  left: 0;
+  top: 51%;
+  width: 42%;
+  height: 49%;
+}
+.outing .share {
+  left: 67%;
+  top: 7%;
+  width: 33%;
+  height: 70%;
+}
+.outing [data-phase="ride"] .ride {
+  top: 42%;
+  height: 58%;
+}
+.outing [data-phase="ride"] .apple {
+  height: 30%;
+}
+.outing [data-phase="ride"] .orange {
+  height: 34%;
+}
+.outing [data-phase="share"] .ride {
+  left: 37%;
+  top: 55%;
+  width: 30%;
+  height: 45%;
+}
+.outing .hint,
+.outing .serving,
+.outing .happy-eyes,
+.outing .mouth,
+.outing .hearts,
+.outing .bird,
+.outing .butterfly,
+.outing .hidden-item {
+  opacity: 0;
+}
+.outing .hint {
+  transition: opacity 0.22s;
+}
+.outing [data-phase="pick"] .pick-prompt,
+.outing [data-phase="ride"] .car-prompt,
+.outing [data-phase="share"] .rabbit-prompt {
+  opacity: 1;
+  animation: ep-ring 2.1s ease-in-out infinite;
+}
+.outing [data-phase="pick"] .bob {
+  animation: ep-bob 2.1s ease-in-out infinite;
+}
+.outing [data-phase="pick"] .fruit-b .bob {
+  animation-delay: -1.05s;
+}
+.outing [data-phase="ride"] .chassis {
+  animation: ep-rock 2s ease-in-out infinite;
+}
+.outing [data-phase="share"] .ear {
+  animation: ep-ear-wiggle 1.6s ease-in-out infinite;
+}
+.outing [data-phase="share"] .paw {
+  animation: ep-wave 1.6s ease-in-out infinite;
+}
+.outing .fruit-a {
+  --x: 39px;
+  --y: 80px;
+  --end: 509px;
+  --down: 110px;
+}
+.outing .fruit-b {
+  --x: -126px;
+  --y: 105px;
+  --end: 344px;
+  --down: 135px;
+}
+.outing .bus {
+  --x: 0px;
+  --y: 0px;
+  --s: 1;
+  transform: translateX(var(--go, 0px));
+}
+.outing [data-food="apple"] .fruit-a,
+.outing [data-food="orange"] .fruit-b {
+  --s: 0.58;
+  transform: translate(calc(var(--x) + var(--go, 0px)), var(--y)) scale(var(--s));
+  animation: var(--journey, none);
+  opacity: var(--whole, 1);
+}
+.outing [data-food="apple"] .fruit-b,
+.outing [data-food="orange"] .fruit-a {
+  filter: saturate(0.66) brightness(0.92);
+}
+.outing [data-phase="load"] {
+  --journey: ep-fall 0.63s both;
+}
+.outing [data-phase="drive"] {
+  --journey: ep-drive 1.2s ease-in-out both;
+}
+.outing [data-phase="drive"] .bus {
+  animation: var(--journey);
+}
+.outing [data-phase="drive"] .wheel {
+  animation: ep-roll 1.2s ease-in-out;
+}
+.outing [data-phase="pass"] {
+  --go: 245px;
+  --journey: ep-give 0.65s both;
+}
+.outing :is([data-phase="share"], [data-phase="eat"], [data-phase="happy"], [data-phase="back"]) {
+  --go: 245px;
+  --whole: 0;
+}
+.outing [data-food="apple"] .for-orange,
+.outing [data-food="orange"] .for-apple {
+  display: none;
+}
+.outing [data-phase="share"] .serving {
+  opacity: 1;
+  animation: ep-pop 0.38s ease-out both;
+  transform-origin: 0 88px;
+}
+.outing [data-phase="eat"] .serving {
+  opacity: 1;
+  animation: ep-eat 0.7s ease-in both;
+  transform-origin: 0 78px;
+}
+.outing [data-phase="eat"] .mouth {
+  opacity: 1;
+}
+.outing :is([data-phase="eat"], [data-phase="happy"]) .open-eyes {
+  opacity: 0;
+}
+.outing :is([data-phase="eat"], [data-phase="happy"]) .happy-eyes {
+  opacity: 1;
+}
+.outing [data-phase="happy"] .bunny {
+  animation: ep-hop 1.15s ease-out both;
+  transform-origin: 0 78px;
+}
+.outing [data-phase="happy"] .hearts {
+  opacity: 1;
+  animation: ep-hearts 1.22s ease-out both;
+}
+.outing [data-phase="back"] .bus {
+  animation: ep-return 0.94s ease-in-out both;
+}
+.outing [data-phase="back"] .wheel {
+  animation: ep-roll 0.94s ease-in-out;
+}
+.outing [data-gift="apple"] .bird,
+.outing [data-gift="orange"] .butterfly {
+  opacity: 1;
+  animation:
+    ep-arrive 0.78s ease-out both,
+    ep-float 2s 0.78s ease-in-out infinite;
+}
+.outing .wing {
+  animation: ep-flap 0.45s ease-in-out infinite alternate;
+}
+.outing .wings {
+  animation: ep-fly 0.56s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outing * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes ep-ring {
+  0%,
+  100% {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+@keyframes ep-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  42% {
+    transform: translateY(-5px) rotate(4deg);
+  }
+}
+@keyframes ep-rock {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+  26% {
+    transform: translateY(1px);
+  }
+}
+@keyframes ep-ear-wiggle {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(-10deg);
+  }
+  28% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes ep-wave {
+  0%,
+  50%,
+  100% {
+    transform: rotate(-26deg);
+  }
+  20% {
+    transform: translate(-7px, -6px) rotate(18deg);
+  }
+}
+@keyframes ep-fall {
+  0% {
+    transform: none;
+  }
+  23% {
+    transform: translateY(-13px) rotate(-7deg) scale(1.1);
+  }
+  78% {
+    transform: translate(var(--x), calc(var(--y) + 4px)) scale(0.55);
+  }
+  92% {
+    transform: translate(var(--x), calc(var(--y) - 4px)) scale(0.6);
+  }
+  100% {
+    transform: translate(var(--x), var(--y)) scale(0.58);
+  }
+}
+@keyframes ep-drive {
+  0% {
+    transform: translate(var(--x), var(--y)) scale(var(--s));
+  }
+  100% {
+    transform: translate(calc(var(--x) + 245px), var(--y)) scale(var(--s));
+  }
+}
+@keyframes ep-roll {
+  to {
+    transform: rotate(588deg);
+  }
+}
+@keyframes ep-give {
+  0% {
+    transform: translate(calc(var(--x) + 245px), var(--y)) scale(0.58);
+  }
+  50% {
+    transform: translate(calc(var(--end) - 108px), calc(var(--y) - 69px)) rotate(22deg) scale(0.73);
+  }
+  90% {
+    transform: translate(var(--end), var(--down)) scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--end), var(--down)) scale(0.28);
+    opacity: 0;
+  }
+}
+@keyframes ep-pop {
+  0% {
+    transform: scale(0.5);
+  }
+  62% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ep-eat {
+  0% {
+    transform: none;
+  }
+  54% {
+    transform: translateY(-46px) scale(0.74);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-60px) scale(0.08);
+    opacity: 0;
+  }
+}
+@keyframes ep-hop {
+  0%,
+  52%,
+  100% {
+    transform: none;
+  }
+  11% {
+    transform: scale(1.06, 0.92);
+  }
+  30% {
+    transform: translateY(-27px) rotate(-5deg);
+  }
+  44% {
+    transform: scale(1.04, 0.97);
+  }
+  70% {
+    transform: translateY(-15px) rotate(4deg);
+  }
+  88% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes ep-hearts {
+  0% {
+    transform: translateY(18px) scale(0.65);
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-56px) scale(1.13);
+    opacity: 0;
+  }
+}
+@keyframes ep-return {
+  0% {
+    transform: translateX(245px) scaleX(1);
+  }
+  13% {
+    transform: translateX(245px) scaleX(-1);
+  }
+  85% {
+    transform: translateX(0) scaleX(-1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ep-arrive {
+  0% {
+    transform: translate(-60px, -140px) scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes ep-float {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translate(6px, -12px);
+  }
+}
+@keyframes ep-flap {
+  to {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes ep-fly {
+  to {
+    transform: scaleX(0.44);
+  }
+}
