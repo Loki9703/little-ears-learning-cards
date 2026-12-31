@@ -56,7 +56,7 @@
   touch-action: none;
 }
 .island-field[data-dragging] .island-animal { pointer-events: none; }
-.island-animal::before {
+.island-animal:not([data-resident="fish"])::before {
   content: "";
   position: absolute;
   left: 10%;
@@ -72,7 +72,7 @@
   background: #119baa78;
   box-shadow: 0 4px 0 #188d9c52, 0 0 0 8px #d1ffef61;
 }
-.island-animal:is([data-resident="bee"], [data-resident="bird"], [data-resident="butterfly"], [data-resident="fish"])::before {
+.island-animal:is([data-resident="bee"], [data-resident="bird"], [data-resident="butterfly"])::before {
   opacity: .45;
   top: 98%;
   width: 60%;
@@ -89,6 +89,12 @@
 .island-animal:is([data-resident="duck"], [data-resident="goose"]) .island-art {
   clip-path: inset(-40% -35% calc(100% - var(--feet)));
 }
+.island-animal[data-resident="fish"] svg {
+  transform-origin: center;
+  /* The fins are deeper in the water than the bright, readable face. */
+  mask-image: linear-gradient(#000a, #000f 34%, #000f 55%, #0009 81%, #0003);
+}
+.island-animal[data-resident="fish"] [data-joint="splash"] { display: none; }
 .island-animal:is([data-resident="duck"], [data-resident="goose"]) :is([data-joint="front"], [data-joint="back"]),
 .island-animal[data-resident="bird"] [data-joint="paw"] { display: none; }
 .island-animal[data-current] .island-art::after {
@@ -200,9 +206,9 @@
   inset: 0;
   background: light-dark(transparent, #17256538);
 }
-[data-sky="night"] .island-world > canvas { filter: brightness(.76); }
+[data-sky="night"] .island-world > canvas:first-child { filter: brightness(.76); }
 @media (prefers-color-scheme: dark) {
-  [data-sky="auto"] .island-world > canvas { filter: brightness(.76); }
+  [data-sky="auto"] .island-world > canvas:first-child { filter: brightness(.76); }
 }
 @media (max-width: 545px), (max-height: 480px) {
   .animal-map .family-header h1 {

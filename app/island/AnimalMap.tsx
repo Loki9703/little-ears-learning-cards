@@ -7,6 +7,7 @@ import type { ExplorerProps } from "../valley/Explorer";
 import ExplorerControls, { Icon, type Panel } from "../valley/ExplorerControls";
 import { Animal } from "../zoo/AnimalZoo";
 import { createIsland } from "./stage";
+import { riverWindow } from "./river";
 import { island } from "./scenery";
 import { homes } from "./world";
 import "./island.css";
@@ -98,6 +99,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
         <div className="island-world" style={island}>
           <canvas aria-hidden="true" />
           <Residents items={items} />
+          <canvas className="island-river" style={riverWindow} aria-hidden="true" />
         </div>
       </div>
       <ExplorerControls {...controls} {...{ items, panel, setPanel, paused, setPaused, onExit }}

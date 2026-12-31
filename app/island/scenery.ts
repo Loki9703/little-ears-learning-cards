@@ -7,6 +7,16 @@ export const pads = [{ x: 1058, y: 794 }, { x: 1170, y: 773 }];
 export const riverX = (y: number) => 1340 - 98 * Math.cos((y - 225) / 117);
 export const riverHalfWidth = (y: number) => Math.max(48, Math.min(116, 48 + (y - 220) * .2));
 
+// The riverbed and the moving highlights share the exact same bends.
+export function riverPath(top: number, bottom: number, inset = 0) {
+  const bank = (side: number, y: number) => (riverX(y) + side * (riverHalfWidth(y) - inset)) + " " + y;
+  let d = "M" + bank(-1, top);
+  for (let y = top + 8; y < bottom; y += 8) d += "L" + bank(-1, y);
+  d += "L" + bank(-1, bottom) + "L" + bank(1, bottom);
+  for (let y = bottom - 8; y > top; y -= 8) d += "L" + bank(1, y);
+  return d + "L" + bank(1, top) + "Z";
+}
+
 const shore = "M116 433C75 284 214 140 394 160C573 174 683 71 895 132C1054 176 1171 111 1331 158C1539 181 1600 94 1793 182C1959 247 2027 374 1958 537C1908 656 2046 792 1932 944C1832 1105 1621 1068 1496 1132C1272 1235 1155 1114 984 1134C791 1156 669 1211 440 1158C257 1116 66 988 127 790C178 625 44 643 116 433Z";
 const pool = "M791 577C828 506 926 542 1002 483C1100 409 1242 486 1245 575C1248 662 1324 709 1232 808C1164 879 1036 831 963 851C843 884 700 751 791 577Z";
 const palettes = [
@@ -170,13 +180,31 @@ function bridge(c: Brush, y: number) {
   });
 }
 
+function riverbed(c: Brush) {
+  // Shallow stones and trailing leaves stay fixed below the swimmer.
+  for (const [side, y, size] of [[-1, 485, .7], [1, 528, .9], [-1, 621, 1], [1, 705, .76], [-1, 785, .81]]) {
+    const x = riverX(y) + side * (riverHalfWidth(y) - 19);
+    place(c, x, y, size, () => {
+      c.scale(-side, 1);
+      for (let i = 0; i < 4; i++) {
+        place(c, [7, 27, 2, 39][i], [0, -5, 13, 7][i], 1 - i * .19, () => {
+          oval(c, 0, 3, 16, 9, "#09749566");
+          oval(c, 0, 0, 16, 9, i % 2 ? "#89cccb" : "#57acba");
+          oval(c, -3, -4, 10, 3.6, "#cdf8e966");
+        }, i % 2 ? -.24 : .21);
+      }
+      for (const [angle, scale] of [[-.35, .82], [.18, 1.15], [.91, .7]]) {
+        place(c, 8, -3, scale, () => {
+          path(c, "M0 0C-17-19 11-30 2-52C28-30-1-19 0 0", "#188e988c");
+          path(c, "M0 0Q-3-11 7-26Q4-13 0 0", "#9cf2c8b8");
+        }, angle);
+      }
+    });
+  }
+}
+
 function waterside(c: Brush) {
-  // Build both banks from the same centreline that the fish follows.
-  const bank = (side: number, y: number) => (riverX(y) + side * riverHalfWidth(y)) + " " + y;
-  let river = "M" + bank(-1, 220);
-  for (let y = 228; y <= 1280; y += 8) river += "L" + bank(-1, y);
-  for (let y = 1280; y >= 220; y -= 8) river += "L" + bank(1, y);
-  river += "Z";
+  const river = riverPath(220, island.height);
   c.save();
   c.clip(new Path2D(shore));
   for (const d of [river, pool]) {
@@ -189,6 +217,7 @@ function waterside(c: Brush) {
     c.clip(new Path2D(d));
     stroke(c, d, "#13a2be50", 36);
     stroke(c, d, "#b4fff5", 9);
+    if (d === river) riverbed(c);
     for (let i = 0; i < 202; i++) {
       const x = 763 + (i * 113) % 836, y = 330 + (i * 67) % 816;
       oval(c, x, y, 7 + (i * 7) % 18, 1.5 + i % 2, i % 4 ? "#ebffff80" : "#1287ac3d");

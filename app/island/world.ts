@@ -5,7 +5,8 @@ import { zooBounds } from "../zoo/framing";
 import { sampleZooTrip, zooActs } from "../zoo/motion";
 import { island, pads, pond, riverX } from "./scenery";
 
-const fishSize = 142;
+// Include the rotating fan tail when reserving space along the narrower bend.
+const fishSize = 126;
 const fishOffset = fishSize * (zooBounds("fish").bottom - .5);
 
 // x, y locate the feet (or waterline) in the same drawing as the scenery.
@@ -29,7 +30,7 @@ export const homes = {
   duck:      home("荷花池", 905, 704, 139, 52, 24),
   frog:      home("荷花池", pads[0].x, pads[0].y, 111, pads[1].x - pads[0].x, 0),
   turtle:    home("池塘边", 962, 1001, 138, 73, 22),
-  fish:      home("小河", riverX(618), 618 + fishOffset, fishSize, 14, 90),
+  fish:      home("小河", riverX(624), 624 + fishOffset, fishSize, 11, 78),
   bear:      home("森林", 1559, 390, 157, 34, 17),
   panda:     home("竹林", 1813, 445, 160, 36, 22),
   monkey:    home("森林", 1660, 626, 149, 66, 21),
@@ -142,7 +143,8 @@ export function planRoam(slug: AnimalSlug, from: Position, target?: Point): Jour
   if (Math.abs(dx) > 2) to.direction = dx > 0 ? 1 : -1;
   const path = act.gait ? { dx, dy, turn: from.direction !== to.direction } : undefined;
   const cycles = act.gait && path ? planSteps(act.gait, path) : slug === "frog" ? 1 : 3;
-  const speed = slug === "fish" ? 3.8 : slug === "frog" ? .95 : (target ? 1.3 : 2.1) / act.pace;
+  const speed = slug === "fish" ? clamp(Math.hypot(dx, dy) / 42, 1, 3.8)
+    : slug === "frog" ? .95 : (target ? 1.3 : 2.1) / act.pace;
   return {
     from, to, kind: "walk", auto: !target, path, cycles, stride: .11,
     duration: Math.max(speed, walkSeconds({ path, cycles }, 2.25)),
@@ -152,10 +154,11 @@ export function planRoam(slug: AnimalSlug, from: Position, target?: Point): Jour
 export function islandStep(slug: AnimalSlug, trip: Journey, elapsed: number) {
   const step = sampleZooTrip(slug, trip, elapsed);
   if (slug === "fish") {
-    // The middle of the river bends east, then back west.
+    // Follow the local tangent, including a tap towards either bank.
     const y = locate(slug, step.point).y - fishOffset;
-    const side = Math.sin((y - 225) / 117) * Math.sign(trip.to.depth - trip.from.depth);
-    if (Math.abs(side) > .2) step.point.direction = side > 0 ? 1 : -1;
+    const dy = (trip.to.depth - trip.from.depth) * 2 * homes.fish.dy;
+    const dx = (trip.to.x - trip.from.x) * 2 * homes.fish.dx + (riverX(y + 1) - riverX(y - 1)) * .5 * dy;
+    step.point.direction = Math.abs(dx) < .01 ? trip.to.direction : dx > 0 ? 1 : -1;
   }
   return step;
 }

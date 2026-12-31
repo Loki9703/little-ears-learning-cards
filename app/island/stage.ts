@@ -3,6 +3,7 @@ import { bindZooFigure } from "../zoo/figure";
 import { zooActs } from "../zoo/motion";
 import type { Journey, Step } from "../valley/motion";
 import { islandCamera } from "./camera";
+import { riverSurface } from "./river";
 import { pads, paintIsland } from "./scenery";
 import {
   animalCamera, homes, initialPosition, islandStep, locate, overview, planRoam, pondCamera, zoomLimit,
@@ -21,8 +22,9 @@ type Options = {
 function resident(button: HTMLButtonElement, index: number) {
   const slug = button.dataset.resident as AnimalSlug;
   const { size } = homes[slug];
-  const figure = bindZooFigure(button.querySelector("svg")!, slug);
-  const art = button.querySelector<HTMLElement>(".island-art")!;
+  const svg = button.querySelector("svg")!;
+  const figure = bindZooFigure(svg, slug);
+  const art = slug === "fish" ? svg : button.querySelector<HTMLElement>(".island-art")!;
   const bottom = figure.bounds.bottom;
   const swims = slug === "duck" || slug === "goose" || slug === "fish";
   const flies = slug === "bee" || slug === "butterfly" || slug === "bird";
@@ -71,6 +73,7 @@ function advance(animal: Resident, dt: number, paused: boolean): Step | null {
 
 export function createIsland(field: HTMLElement, setOverview: (fit: boolean) => void) {
   paintIsland(field.querySelector("canvas")!);
+  const drawRiver = riverSurface(field.querySelector<HTMLCanvasElement>(".island-river")!);
   const animals = Array.from(field.querySelectorAll<HTMLButtonElement>("[data-resident]"), resident);
   const plus = field.parentElement!.querySelector<HTMLButtonElement>(".island-zoom button")!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -129,6 +132,16 @@ export function createIsland(field: HTMLElement, setOverview: (fit: boolean) => 
       button.style.transform = `translate(${x - size / 2}px,${top}px)`;
       if (!animal.visible && dt > 0 && !paused) continue;
       const sample = figure.draw(animal.time, step, position, animal === selected ? sound : undefined);
+      if (slug === "fish") {
+        // Pitch into the current about the middle of the body. The marker
+        // and water stay level while the head and tail turn underneath.
+        const trip = animal.trip;
+        const flow = trip ? Math.sign(trip.to.depth - trip.from.depth) : 0;
+        const angle = .4 * sample.angle + .38 * flow * (step?.walking ?? 0) * (2 * sample.pose.turn - 1);
+        art.style.transform = `rotate(${angle}rad)`;
+        drawRiver(animal.center, size, animal.time, sample.pose.turn, angle, step?.action ?? 0);
+        continue;
+      }
       art.style.transform = `translateY(${-sample.lift * size}px) rotate(${sample.angle}rad)`;
       animal.center.y -= sample.lift * size;
     }

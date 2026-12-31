@@ -15,6 +15,7 @@ const { zooBounds } = await vite.ssrLoadModule("/app/zoo/framing.ts");
 const { default: AnimalMap } = await vite.ssrLoadModule("/app/island/AnimalMap.tsx");
 const { islandCamera } = await vite.ssrLoadModule("/app/island/camera.ts");
 const { island, pads, pond, riverHalfWidth, riverX } = await vite.ssrLoadModule("/app/island/scenery.ts");
+const { riverWindow } = await vite.ssrLoadModule("/app/island/river.ts");
 const {
   homes, initialPosition, locate, planRoam, islandStep, overview, startCamera, animalCamera, constrain, moveCamera, toWorld,
 } = await vite.ssrLoadModule("/app/island/world.ts");
@@ -28,6 +29,9 @@ test("one continuous map contains one illustrated, named button for each animal"
   const html = renderToStaticMarkup(createElement(AnimalMap, { items, speakerOn: true, player: { current: null } }));
   assert.deepEqual(Array.from(html.matchAll(/data-resident="([^"]+)"/g), m => m[1]), slugs);
   assert.equal(html.match(/class="flat-illustration/g).length, items.length);
+  const fish = html.indexOf('data-resident="fish"');
+  assert.ok(html.indexOf("<canvas") >= 0 && html.indexOf("<canvas") < fish);
+  assert.ok(html.indexOf('class="island-river"') > fish, "water is painted in front of the fish");
   for (const { name } of items) {
     assert.ok(html.includes('aria-label="' + name + "，" + homes[animalProfiles[name].slug].area + '"'));
   }
@@ -53,15 +57,6 @@ test("automatic walks and invitations stop in the same habitat even when tapping
           assert.equal(h.area, "荷花池");
           assert.ok(((x - pond.x) / 218) ** 2 + ((y - pond.y) / 161) ** 2 < 1);
         }
-        if (slug === "fish") {
-          const middle = y - h.size * (zooBounds(slug).bottom - .5);
-          assert.ok(middle > 490 && middle < 775);
-          // Check the whole silhouette at each bend, not only its centre.
-          for (let dy = -50; dy <= 50; dy += 5) {
-            const reach = h.size / 2 * Math.sqrt(1 - (dy / 52) ** 2);
-            assert.ok(Math.abs(x - riverX(middle + dy)) + reach < riverHalfWidth(middle + dy));
-          }
-        }
       }
       from = islandStep(slug, trip, trip.duration).point;
       const end = locate(slug, from);
@@ -69,6 +64,39 @@ test("automatic walks and invitations stop in the same habitat even when tapping
       assert.ok(Math.hypot(end.x - expected.x, end.y - expected.y) < 1e-8, slug);
       if (slug === "frog") assert.deepEqual(end, pads[from.x]);
     }
+  }
+});
+
+test("the turning goldfish including its fan tail fits under the river surface at both banks", () => {
+  const { size } = homes.fish;
+  // A tail tip can swing through an 80-unit radius in the 128-unit drawing.
+  const radius = size * 80 / 128;
+  for (const x of [0, 1]) {
+    for (let i = 0; i <= 100; i++) {
+      const foot = locate("fish", { x, depth: i / 100 });
+      const y = foot.y - size * (zooBounds("fish").bottom - .5);
+      assert.ok(y - radius > riverWindow.top && y + radius < riverWindow.top + riverWindow.height);
+      assert.ok(foot.x - radius > riverWindow.left && foot.x + radius < riverWindow.left + riverWindow.width);
+      for (let j = 0; j < 72; j++) {
+        const angle = j * Math.PI / 36;
+        const px = foot.x + Math.cos(angle) * radius, py = y + Math.sin(angle) * radius;
+        assert.ok(Math.abs(px - riverX(py)) < riverHalfWidth(py) - 4, "clear of the bright shoreline");
+      }
+    }
+  }
+});
+
+test("the fish faces its local direction of travel through a bend and after a tap", () => {
+  let from = initialPosition("fish");
+  for (const target of [undefined, undefined, { x: 1550, y: 700 }, { x: 1310, y: 600 }]) {
+    const trip = planRoam("fish", from, target);
+    const sample = t => islandStep("fish", trip, t * trip.duration).point;
+    for (let i = 1; i < 100; i++) {
+      const t = i / 100;
+      const delta = locate("fish", sample(t + .001)).x - locate("fish", sample(t - .001)).x;
+      if (Math.abs(delta) > .001) assert.equal(sample(t).direction, Math.sign(delta));
+    }
+    from = sample(1);
   }
 });
 
