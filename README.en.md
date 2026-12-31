@@ -33,6 +33,14 @@ Tap the speaker below the game to hear the clue again. When muted, tap the star 
 
 In baby mode, tap a fruit to pick it, tap it on the board for each preparation step, then tap the bunny or plate to serve it. Dragging, swiping, circling and holding still work. Opening the playroom preserves your orchard progress.
 
+### Animal map
+
+Tap 大地图 at the top left of the zoo to explore one island with all 21 animals. The duck and goose share a lily pond, the frog jumps between two lily pads, and the fish follows the river. Cross the wooden bridges to find the panda in the bamboo grove and the elephant and lion on the savanna.
+
+- Drag to pan. Pinch, scroll or use the zoom buttons. Tap 全图 for the whole island or 近看 for a closer look. A keyboard also works with the arrow keys, plus, minus and Home.
+- Tap an animal to see it respond and hear its name and sound. In a close view, tap nearby ground or water to invite it to move within its habitat. Tap 找动物 to jump to an animal from the catalog or tap its name at the bottom to listen again.
+- Use the parent menu to pause roaming, change audio settings or choose lighting and weather. The back arrow or Escape returns to the original animal card.
+
 ### Zoo and Dinosaur Valley
 
 The app opens in a full-screen zoo with 21 animals across a meadow, pond, savanna, bamboo grove, aquarium and open sky. The bird flies above the treetops even when you tap the hills below. Use the theme buttons at the top to switch to vehicles, fruit or Dinosaur Valley.
@@ -88,6 +96,7 @@ app/
 ├── AnimalIllustration.tsx     # Animal clock, joint rendering, and static fallback
 ├── animalMotion.ts            # Gaits and expressions for 21 animals
 ├── animals/                   # SVG animal artwork, shared features, and joint animation
+├── island/                    # Shared animal map, habitats, camera, and gestures
 ├── useGsapAnimalTimeline.ts   # GSAP prop timelines for the dog and cat
 ├── globals.css                # Responsive layout and animation styles
 └── credits/page.tsx           # Asset credits and licenses

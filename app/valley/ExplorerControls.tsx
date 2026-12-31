@@ -50,40 +50,18 @@ type ControlsProps = Omit<ExplorerProps, "player" | "onPlay"> & {
   setPanel: (panel: Panel) => void;
   paused: boolean;
   setPaused: Dispatch<SetStateAction<boolean>>;
-  callLabel: string;
-  caption: string;
-  hint: string;
-  onCall: () => void;
   onDemonstrate?: () => void;
-  children: ReactNode;
-};
+  children?: ReactNode;
+} & (
+  | { start: ReactNode; footer: ReactNode }
+  | { callLabel: string; caption: string; hint: string; onCall: () => void }
+);
 
-export default function ExplorerControls({
-  species,
-  title,
-  navigation,
-  thumbnail,
-  panel,
-  setPanel,
-  paused,
-  setPaused,
-  callLabel,
-  caption,
-  hint,
-  onCall,
-  onDemonstrate,
-  children,
-  items,
-  index,
-  speakerOn,
-  lessonOn,
-  playStage,
-  onStop,
-  onSelect,
-  onExit,
-  onSound,
-  onLesson,
-}: ControlsProps) {
+export default function ExplorerControls(props: ControlsProps) {
+  const {
+    species, title, navigation, thumbnail, panel, setPanel, paused, setPaused, onDemonstrate, children,
+    items, index, speakerOn, lessonOn, playStage, onStop, onSelect, onExit, onSound, onLesson,
+  } = props;
   const catalog = useRef<HTMLDialogElement>(null);
   const parents = useRef<HTMLDialogElement>(null);
   const { baby, hints, update, weather, sky, play } = useFamily();
@@ -106,7 +84,7 @@ export default function ExplorerControls({
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (
-        panel ||
+        panel || event.defaultPrevented ||
         (event.target instanceof Element && event.target.closest("dialog")) ||
         event.metaKey ||
         event.ctrlKey ||
@@ -133,7 +111,7 @@ export default function ExplorerControls({
   return (
     <>
       <header className="valley-header family-header" data-speaking={!!playStage}>
-        <button className="play-door" type="button" aria-label="玩一玩" onClick={play}>
+        {"start" in props ? props.start : <button className="play-door" type="button" aria-label="玩一玩" onClick={play}>
           <svg width="31" height="29" aria-hidden="true" viewBox="0 0 36 32">
             <path
               d="M5 9Q8 4 14 6H22Q29 4 31 10L34 23Q34 31 28 28L22 22H14L8 28Q1 30 2 23Z"
@@ -146,7 +124,7 @@ export default function ExplorerControls({
             <circle cx="28" cy="12" r="2.5" fill="#f9ad2e" />
           </svg>
           <span>玩一玩</span>
-        </button>
+        </button>}
         {navigation}
         <button
           type="button"
@@ -244,7 +222,7 @@ export default function ExplorerControls({
             {autoText}
           </button>
         </div>
-        {baby && (
+        {baby && children && (
           <div
             className="family-actions"
             onClickCapture={(event) => {
@@ -270,16 +248,16 @@ export default function ExplorerControls({
         </div>
       </dialog>
 
-      <footer className="valley-footer">
+      {"footer" in props ? props.footer : <footer className="valley-footer">
         <button type="button" className="valley-prev" aria-label={"上一" + noun} onClick={() => next(-1)}>
           <Icon name="left" />
         </button>
         {!baby && children}
-        <button type="button" className="valley-call" aria-label={callLabel + "，" + item.pinyin} onClick={onCall}>
+        <button type="button" className="valley-call" aria-label={props.callLabel + "，" + item.pinyin} onClick={props.onCall}>
           <span className="valley-word" aria-live="polite">
-            {playStage === "sound" && <span className="sr-only">{hint}</span>}
+            {playStage === "sound" && <span className="sr-only">{props.hint}</span>}
             <strong>{item.name}</strong>
-            <small>{caption}</small>
+            <small>{props.caption}</small>
           </span>
           <span className="valley-play">
             <Icon name={playStage ? "audio" : "play"} />
@@ -301,7 +279,7 @@ export default function ExplorerControls({
         <button type="button" className="valley-next" aria-label={"下一" + noun} onClick={() => next(1)}>
           <Icon name="right" />
         </button>
-      </footer>
+      </footer>}
 
       <dialog className="valley-catalog" aria-label={species + "图鉴"} ref={catalog} onCancel={() => setPanel(null)}>
         <div className="valley-title">

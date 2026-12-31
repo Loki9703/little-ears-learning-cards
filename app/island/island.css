@@ -1,0 +1,267 @@
+.little-ears .dino-valley .family-header > button.island-door {
+  position: absolute;
+  left: 122px;
+  top: 2px;
+  width: auto;
+  min-height: 49px;
+  padding: 0 16px 0 10px;
+  gap: 5px;
+  color: light-dark(#226048, #fff6d6);
+  background: var(--valley-cream);
+  box-shadow: 0 3px 0 light-dark(#80bd94, #1c4339), 0 5px 12px #286a6929;
+}
+@media (max-width: 980px) {
+  .little-ears .dino-valley .family-header > button.island-door {
+    left: 0;
+    top: calc(100% + 11px);
+    min-height: 44px;
+    padding: 0 12px 0 8px;
+  }
+}
+
+.animal-map .island-field {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  outline: none;
+  overflow: clip;
+  cursor: grab;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='117' viewBox='0 0 180 117'%3E%3Cpath fill='none' stroke='%23fff' stroke-opacity='.28' stroke-width='3' stroke-linecap='round' d='M14 20q5 6 10 0q5 6 10 0m63 45h14m-6 6h22M63 99h10m70-82h8'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%, #6ce6e6 10%, #48c6e1 78%, #3db4d4);
+}
+.animal-map .island-field[data-dragging] { cursor: grabbing; }
+.island-world, .island-world > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.island-world { will-change: transform; }
+.island-world > canvas {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+}
+.animal-map .island-field button.island-animal {
+  display: block;
+  padding: 0;
+  border-radius: 40%;
+  box-shadow: none;
+  background: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  touch-action: none;
+}
+.island-field[data-dragging] .island-animal { pointer-events: none; }
+.island-animal::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  top: calc(var(--feet) - 6%);
+  width: 80%;
+  height: 13%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #69481f66 10%, #5e5d2233 56%, transparent 72%);
+}
+.island-animal:is([data-resident="duck"], [data-resident="goose"])::before {
+  border: 4px solid #d7fffc;
+  height: 16%;
+  background: #119baa78;
+  box-shadow: 0 4px 0 #188d9c52, 0 0 0 8px #d1ffef61;
+}
+.island-animal:is([data-resident="bee"], [data-resident="bird"], [data-resident="butterfly"], [data-resident="fish"])::before {
+  opacity: .45;
+  top: 98%;
+  width: 60%;
+  left: 20%;
+}
+.island-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% var(--feet);
+  pointer-events: none;
+}
+.island-animal:is([data-resident="duck"], [data-resident="goose"]) .island-art {
+  clip-path: inset(-40% -35% calc(100% - var(--feet)));
+}
+.island-animal:is([data-resident="duck"], [data-resident="goose"]) :is([data-joint="front"], [data-joint="back"]),
+.island-animal[data-resident="bird"] [data-joint="paw"] { display: none; }
+.island-animal[data-current] .island-art::after {
+  content: "";
+  position: absolute;
+  width: 24%;
+  aspect-ratio: 1;
+  top: -18%;
+  left: 38%;
+  background: #ffda45;
+  border-radius: 65% 65% 22% 65%;
+  border: 5px solid #fffde3;
+  box-shadow: 2px 2px 4px #6a3e343f;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animal-map[data-frozen="false"] .island-animal[data-current] .island-art::after {
+    animation: island-point 1.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes island-point {
+  to { translate: 0 -22%; }
+}
+
+.animal-map .family-header h1, .island-tip, .island-zoom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--valley-cream);
+  box-shadow: 0 3px 0 var(--valley-tint), 0 6px 16px #16566936;
+  border-radius: 50px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.animal-map .family-header h1 {
+  grid-column: 2;
+  justify-self: center;
+  margin: 0;
+  font-size: clamp(18px, 3.5vw, 23px);
+  letter-spacing: .055em;
+  gap: 8px;
+  padding: 8px 21px 8px 14px;
+}
+.animal-map .family-header button.island-back {
+  justify-self: start;
+  width: auto;
+  min-height: 48px;
+  gap: 6px;
+}
+.animal-map .family-header .island-zoom {
+  position: fixed;
+  right: max(var(--valley-gap), env(safe-area-inset-right));
+  bottom: max(102px, calc(90px + env(safe-area-inset-bottom)));
+  flex-direction: column;
+  gap: 0;
+  padding: 3px;
+  pointer-events: auto;
+}
+.animal-map .island-zoom button:not(.valley-actor) {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.island-zoom::before {
+  content: "";
+  height: 2px;
+  width: 56%;
+  background: var(--valley-tint);
+  position: absolute;
+}
+.island-zoom button:disabled { opacity: .36; cursor: default; }
+.animal-map .island-footer {
+  position: absolute;
+  bottom: max(clamp(12px, 3vh, 26px), env(safe-area-inset-bottom));
+  left: max(var(--valley-gap), env(safe-area-inset-left));
+  right: max(var(--valley-gap), env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.animal-map .island-footer button {
+  font-size: 17px;
+  min-height: 54px;
+  padding: 0 18px;
+}
+.island-footer .island-fit { justify-self: start; }
+.animal-map .island-footer button.island-find {
+  justify-self: end;
+  color: #613e19;
+  background: var(--valley-gold);
+  box-shadow: 0 3px 0 #d6912c, 0 5px 12px #44563824;
+}
+.animal-map .island-word {
+  min-width: 210px;
+  border-radius: 52px;
+  gap: 12px;
+  padding: 7px 12px 7px 20px;
+}
+.island-tip { font-size: 17px; padding: 13px 21px; }
+.island-word .valley-word strong { font-size: 25px; }
+.island-word .valley-word small { font-size: 13px; }
+.island-field::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: light-dark(transparent, #17256538);
+}
+[data-sky="night"] .island-world > canvas { filter: brightness(.76); }
+@media (prefers-color-scheme: dark) {
+  [data-sky="auto"] .island-world > canvas { filter: brightness(.76); }
+}
+@media (max-width: 545px), (max-height: 480px) {
+  .animal-map .family-header h1 {
+    font-size: 17px;
+    gap: 5px;
+    padding: 6px 14px 6px 9px;
+  }
+  .animal-map .family-header button.island-back {
+    width: 46px;
+    min-height: 46px;
+    padding: 0;
+  }
+  .island-back span { display: none; }
+  .animal-map .island-footer button:not(.island-word) {
+    flex-direction: column;
+    width: 64px;
+    min-height: 60px;
+    padding: 0;
+    gap: 3px;
+    font-size: 13px;
+    border-radius: 23px;
+  }
+  .animal-map .island-footer button.island-word {
+    padding: 7px 9px 7px 12px;
+    min-width: min(172px, 45vw);
+    gap: 4px;
+  }
+  .island-word .valley-word strong { font-size: 21px; }
+  .island-word .valley-word small { font-size: 11px; letter-spacing: 0; }
+  .island-tip { font-size: clamp(12px, 3.8vw, 15px); padding: 12px; }
+}
+@media (max-width: 359px) {
+  .animal-map .island-footer button:not(.island-word) { width: 57px; }
+  .island-footer .valley-play { width: 29px; height: 29px; }
+  .island-word .valley-word small { font-size: 10px; }
+}
+/* On compact screens the right edge of the island needs to stay tappable. */
+@media (max-width: 980px) and (max-height: 780px), (max-height: 480px) {
+  .little-ears .dino-valley.animal-map .valley-header.family-header {
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .animal-map .family-header .island-zoom {
+    position: relative;
+    inset: auto;
+    flex-direction: row;
+    justify-self: center;
+  }
+  .island-zoom::before { width: 2px; height: 56%; }
+}
+@media (max-width: 545px) and (max-height: 780px) {
+  .little-ears .dino-valley.animal-map .valley-header.family-header {
+    grid-template-columns: auto 1fr auto;
+  }
+  .animal-map .family-header h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

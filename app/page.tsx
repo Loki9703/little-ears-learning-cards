@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useRef, useState } from "react";
 import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
+import AnimalMap, { MapIcon } from "./island/AnimalMap";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
 import { Family } from "./play/Family";
@@ -139,6 +140,8 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
   const [index, setIndex] = useState(0);
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapDoor = useRef<HTMLButtonElement>(null);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [lessonOn, setLessonOn] = useState(false);
   const [playStage, setPlayStage] = useState<PlayStage | null>(null);
@@ -238,21 +241,21 @@ export default function Home() {
     })
   );
 
-  const playSoundAndLesson = async (session: number) => {
+  const playSoundAndLesson = async (session: number, entry: CardItem) => {
     if (session !== playbackSession.current) return;
     setPlayStage("sound");
-    const repeats = item.effectRepeats ?? (item.effect ? 1 : 0);
+    const repeats = entry.effectRepeats ?? (entry.effect ? 1 : 0);
     for (let repeat = 0; repeat < repeats; repeat += 1) {
-      await playClip(item.effect ?? "", item.effectVolume ?? (isDinosaur ? 0.94 : 0.55), session, item.effectDuration);
+      await playClip(entry.effect ?? "", entry.effectVolume ?? (isDinosaur ? 0.94 : 0.55), session, entry.effectDuration);
       if (session !== playbackSession.current) return;
     }
 
     if (lessonOn) {
       setPlayStage("lesson");
-      if (item.storyAudio) {
-        await playClip(item.storyAudio, 0.94, session, undefined, item.storyStart);
+      if (entry.storyAudio) {
+        await playClip(entry.storyAudio, 0.94, session, undefined, entry.storyStart);
       } else {
-        await playClip(item.lesson ?? "", 0.88, session);
+        await playClip(entry.lesson ?? "", 0.88, session);
       }
       if (session !== playbackSession.current) return;
     }
@@ -260,13 +263,13 @@ export default function Home() {
     setPlayStage(null);
   };
 
-  const playAudio = async () => {
-    if (!speakerOn || typeof window === "undefined" || playStage) return;
+  const playAudio = async (entry = item) => {
+    if (!speakerOn || typeof window === "undefined") return;
     cancelPlayback();
     const session = playbackSession.current;
     setPlayStage("name");
-    await playClip(item.audio ?? "", isDinosaur ? 0.94 : 0.9, session);
-    if (session === playbackSession.current) await playSoundAndLesson(session);
+    await playClip(entry.audio ?? "", isDinosaur ? 0.94 : 0.9, session);
+    if (session === playbackSession.current) await playSoundAndLesson(session, entry);
   };
 
   // Each animal's name clip is already a short greeting ("小狗狗来啦！").
@@ -310,7 +313,7 @@ export default function Home() {
   const explorer = {
     items, index, speakerOn, lessonOn, playStage,
     player: audioPlayer,
-    onPlay: () => { void playAudio(); },
+    onPlay: () => { if (!playStage) void playAudio(); },
     onStop: cancelPlayback,
     onSelect: (next: number) => changeCard(next - index),
     onSound: toggleSpeaker,
@@ -337,7 +340,7 @@ export default function Home() {
         }}
       />
     );
-    return (
+    const zoo = (
       <AnimalZoo {...explorer} onGreet={greetAnimal} navigation={
         <>
           <h1 className="sr-only">小耳朵点点乐 · 动物园</h1>
@@ -345,8 +348,23 @@ export default function Home() {
             ? "点白鹅换动作，点蝴蝶让它飞回来，点水面让鹅游过去，点名字听点读"
             : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，在空地左右滑动换一只</span>
           {themeTabs}
+          <button ref={mapDoor} type="button" className="island-door" aria-label="动物大地图"
+            onClick={() => { cancelPlayback(); setMapOpen(true); }}>
+            <MapIcon />大地图
+          </button>
         </>
       } />
+    );
+    return (
+      <>
+        {mapOpen && <AnimalMap {...explorer} onListen={next => { void playAudio(items[next]); }}
+          onExit={() => {
+            cancelPlayback();
+            setMapOpen(false);
+            requestAnimationFrame(() => mapDoor.current?.focus({ preventScroll: true }));
+          }} />}
+        <Activity mode={mapOpen ? "hidden" : "visible"}>{zoo}</Activity>
+      </>
     );
   }
 

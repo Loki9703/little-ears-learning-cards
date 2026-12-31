@@ -53,7 +53,10 @@ export default defineConfig(async () => {
             output: {
               codeSplitting: {
                 includeDependenciesRecursively: false,
-                groups: [{ name: "play-art", test: /\/app\/play\/(?:PicnicArt|Scenery)\.tsx$/ }],
+                groups: [
+                  { name: "play-art", test: /\/app\/play\/(?:PicnicArt|Scenery)\.tsx$/ },
+                  { name: "island-art", test: /\/app\/(?:island\/scenery|zoo\/paint)\.ts$/ },
+                ],
               },
             },
           },

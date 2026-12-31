@@ -23,6 +23,7 @@ test("server-renders the learning-card application", async () => {
   assert.match(html, /<title>小耳朵点点乐｜宝宝认知点读卡<\/title>/);
   assert.match(html, /aria-label="选择认知主题"/);
   assert.match(html, /aria-label="动物园"/);
+  assert.match(html, /aria-label="动物大地图"/);
   assert.match(html, /data-animal="dog"/);
   assert.match(html, /小狗的专属动作，追彩球/);
   assert.match(html, />动物<\/button>/);
@@ -156,8 +157,10 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   assert.match(page, /<DinosaurValley/);
   const valley = await readFile(new URL("../app/valley/DinosaurValley.tsx", import.meta.url), "utf8");
   assert.match(valley, /正在听模拟叫声/);
-  assert.match(page, /await playClip\(item\.audio\b[\s\S]*?await playSoundAndLesson\(session\)/);
-  assert.match(page, /await playClip\(item\.effect\b[\s\S]*?if \(lessonOn\)[\s\S]*?await playClip\(item\.storyAudio, .*item\.storyStart\)/);
+  // A map tap can request a different entry from the card behind it. Keep
+  // the same entry for the name, the call and the following story.
+  assert.match(page, /await playClip\(entry\.audio\b[\s\S]*?await playSoundAndLesson\(session, entry\)/);
+  assert.match(page, /await playClip\(entry\.effect\b[\s\S]*?if \(lessonOn\)[\s\S]*?await playClip\(entry\.storyAudio, .*entry\.storyStart\)/);
   assert.doesNotMatch(page, /speechSynthesis|SpeechSynthesisUtterance|speakText|narration/);
   assert.doesNotMatch(page, /lessonOn \? item\.storyAudio : item\.shortAudio/);
   assert.doesNotMatch(page, /shortAudio|shortDuration|\/audio\/dinosaurs\/short\//);
