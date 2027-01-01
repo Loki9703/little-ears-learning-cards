@@ -19,6 +19,7 @@ const { planRound, nextTargets, mixture, titles, themes, catalogue, question, sp
 const { pageSwipe, releasedOnToy } = await load("play/touch.ts");
 const { createClipPlayer } = await load("play/useClips.ts");
 const { loadAudioPreferences } = await load("play/audioPreferences.ts");
+const { cardAudio } = await load("cards/audio.ts");
 const { tapStep, gesture } = await load("orchard/gestures.ts");
 const { gardens, grapeSites } = await load("orchard/garden.ts");
 const { Activities } = await load("play/Activities.tsx");
@@ -184,6 +185,55 @@ test("all play activities have a reachable ending; no duplicate choice and no fo
 test("the juice color reflects both fruits, independently of order", () => {
   assert.equal(mixture(["草莓", "蓝莓"]), mixture(["蓝莓", "草莓"]));
   assert.notEqual(mixture(["草莓", "蓝莓"]), mixture(["蓝莓", "蓝莓"]));
+});
+test("every card, fruit feature and discovery uses its recording's current content hash", async () => {
+  const scripts = JSON.parse(await readFile(new URL("../app/cards/lines.json", import.meta.url), "utf8"));
+  const versions = JSON.parse(await readFile(new URL("../app/cards/voiceVersions.json", import.meta.url), "utf8"));
+  const paths = new Set();
+  const cards = [...home.matchAll(/\{ name: "([^"]+)".*?audio: "(\/audio\/[^"]+)".*?effect: "([^"]+)".*?(?:lesson|storyAudio): "([^"]+)"/g)];
+  assert.equal(cards.length, 78);
+  assert.equal(Object.keys(scripts).length, cards.length);
+  for (const [line, name, audio, effect, lesson] of cards) {
+    const slug = audio.split("/").at(-1).replace(/(-name)?\.(wav|mp3)$/, "");
+    const script = scripts[slug];
+    assert.ok(script?.name.includes(name), name + " " + audio);
+    assert.ok((script.story ?? script.lesson).length > 12, slug);
+    paths.add(audio);
+    paths.add(lesson);
+    if (gardens[name]) {
+      assert.equal(slug, gardens[name].id);
+      assert.ok(script.feature && gardens[name].discovery);
+      assert.equal(effect, "/audio/features/" + slug + ".mp3");
+      assert.doesNotMatch(line, /effectDuration/);
+      paths.add(effect);
+      paths.add("/audio/discoveries/" + slug + ".wav");
+    } else {
+      assert.equal(cardAudio(effect), effect);
+    }
+  }
+  assert.equal(paths.size, 188);
+  assert.deepEqual(new Set(Object.keys(versions)), paths);
+  for (const path of paths) {
+    const bytes = await readFile(new URL("../public" + path, import.meta.url));
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    assert.equal(cardAudio(path), path + "?v=" + hash);
+    assert.equal(cardAudio(cardAudio(path)), cardAudio(path));
+  }
+});
+test("dinosaur titles are short clips separate from the full story text", async () => {
+  const scripts = JSON.parse(await readFile(new URL("../app/cards/lines.json", import.meta.url), "utf8"));
+  const cards = [...home.matchAll(/audio: "(\/audio\/dinosaurs\/names\/(\w+)-name.wav)"[^\n]+storyAudio: "([^"]+)"/g)];
+  assert.equal(cards.length, 20);
+  for (const [, path, slug, story] of cards) {
+    const script = scripts[slug];
+    assert.equal(story, "/audio/dinosaurs/" + slug + "-story.mp3");
+    assert.ok(script.story && !script.story.startsWith(script.name), slug);
+    const wav = await readFile(new URL("../public" + path, import.meta.url));
+    assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+    const bytesPerSecond = wav.readUInt32LE(28);
+    const duration = wav.readUInt32LE(wav.indexOf("data", 36) + 4) / bytesPerSecond;
+    assert.ok(duration > .42 && duration < 2.5, path);
+  }
 });
 test("every spoken direction is a distinct, non-silent local PCM file", async () => {
   const recordings = [];

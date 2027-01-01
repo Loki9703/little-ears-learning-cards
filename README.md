@@ -48,6 +48,8 @@
 
 游戏直接播放 `public/audio/play` 里的普通话录音。修改 `app/play/prompts.json` 后，装好 uv 和 FFmpeg，运行 `uv run scripts/render-play-prompts.py glow` 可以更新点灯和烟花的旁白。也可指定单条编号，省略参数会处理全部提示。Windows 上仍可用 `scripts/render-play-prompts.ps1 -Prefix glow`。制作时用 edge-tts 将文案交给晓晓普通话语音合成，原始录音缓存在本机。播放器按每条 WAV 的内容更新缓存，提交时请一并包含 `app/play/voiceVersions.json`。
 
+四个主题的点读、特征和小知识文案在 `app/cards/lines.json`，果园完成操作时读的是 `app/orchard/garden.ts` 里的 `discovery`。运行 `uv run scripts/render-play-prompts.py --cards duck apple` 可用同一声音更新小鸭和苹果，省略编号可更新所有卡片。将更新的录音和 `app/cards/voiceVersions.json` 一起提交。动物叫声、交通工具音效和恐龙拟声单独制作。
+
 ### 动物大地图
 
 在动物页点左上方的「大地图」，就能在同一座小岛上找到全部 21 种动物。小鸭和大白鹅在荷花池里游泳，小青蛙在两片荷叶之间跳，小鱼沿着旁边的小河游。过了木桥，还能到竹林找大熊猫，到草原找大象和狮子。
@@ -167,7 +169,7 @@ public/
 4. 在 `app/animalMotion.ts` 中配置动物步态和表情，在 `app/zoo/motion.ts` 中编排栖息地和专属动作，在 `app/zoo/effects.ts` 中绘制道具。恐龙的插画映射和关节参数在 `app/dinosaurMotion.ts` 中，动作和道具在 `app/valley/motion.ts` 和 `app/valley/effects.ts` 中。两个主题共用 `app/valley/Explorer.tsx` 的界面和 `app/valley/stage.ts` 的动画时钟。
 5. 在手机竖屏、桌面端和减少动态效果模式下完成测试。
 
-恐龙叫声和嘴型数据已随项目提供。修改配音时，在 `scripts/render-dinosaur-calls.py` 中调整音色或节奏，再从项目根目录执行 `uv run scripts/render-dinosaur-calls.py`。卡片的 `storyStart` 以秒为单位，指向故事录音读完标题后的停顿。
+恐龙叫声和嘴型数据已随项目提供。修改叫声时，在 `scripts/render-dinosaur-calls.py` 中调整音色或节奏，再从项目根目录执行 `uv run scripts/render-dinosaur-calls.py`。恐龙名称和故事正文分别录制，叫声结束后直接播放正文。
 
 ## 部署
 

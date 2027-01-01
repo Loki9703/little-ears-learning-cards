@@ -32,6 +32,7 @@ import Picnic, { type Drag } from "./Picnic";
 import { gesture, grapeAt, strokeAt, tapStep, type Stroke } from "./gestures";
 import { pageSwipe, tapSlop } from "../play/touch";
 import { useFamily } from "../play/useFamily";
+import { cardAudio } from "../cards/audio";
 import "./orchard.css";
 
 type Props = Omit<ExplorerProps, "player" | "onExit"> & { navigation: ReactNode };
@@ -346,7 +347,7 @@ function Orchard(props: Props & { paused: boolean; setPaused: React.Dispatch<Rea
       ref={root}
     >
       <h1 className="sr-only">小耳朵点点乐 · 互动果园 · {g.scene}</h1>
-      <audio ref={discovery} src={"/audio/discoveries/" + g.id + ".wav"} preload="none" hidden />
+      <audio ref={discovery} src={cardAudio("/audio/discoveries/" + g.id + ".wav")} preload="none" hidden />
       <span className="sr-only">
         点水果或拖到篮子里，按提示动手做，点小兔一起摆盘。点名字听点读，左右滑动空地换水果。
       </span>

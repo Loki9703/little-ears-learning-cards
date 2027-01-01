@@ -7,6 +7,7 @@ import AnimalMap, { MapIcon } from "./island/AnimalMap";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
 import { Family } from "./play/Family";
+import { cardAudio } from "./cards/audio";
 import { LESSON_PREFERENCE_KEY, MUTE_KEY, loadAudioPreferences } from "./play/audioPreferences";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
@@ -27,7 +28,6 @@ type CardItem = {
   effectHint?: string;
   lesson?: string;
   storyAudio?: string;
-  storyStart?: number; // Seconds into the pause between the spoken title and the story.
   color: string;
   accent: string;
 };
@@ -77,9 +77,9 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
       { name: "自行车", pinyin: "zì xíng chē", emoji: "🚲", sound: "叮铃铃！", prompt: "小脚踩一踩", audio: "/audio/bicycle.mp3", effect: "/audio/effects/bicycle.mp3", effectDuration: 1700, effectRepeats: 2, lesson: "/audio/lessons/bicycle.mp3", color: "#DDF3E6", accent: "#4A9A69" },
       { name: "轮船", pinyin: "lún chuán", emoji: "🚢", sound: "呜——！", prompt: "轮船水上走", audio: "/audio/ship.mp3", effect: "/audio/effects/ship.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/ship.mp3", color: "#DDF1FA", accent: "#3E8EAD" },
       { name: "直升机", pinyin: "zhí shēng jī", emoji: "🚁", sound: "哒哒哒！", prompt: "旋翼转呀转", audio: "/audio/helicopter.mp3", effect: "/audio/effects/helicopter.mp3", effectDuration: 5200, effectRepeats: 1, effectVolume: 0.45, lesson: "/audio/lessons/helicopter.mp3", color: "#F0E6D6", accent: "#9A7145" },
-      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3?v=20261124", effect: "/audio/effects/taxi.mp3?v=20261124", effectHint: "正在听喇叭声", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3?v=20261124", color: "#FFF0B6", accent: "#BD8518" },
-      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3?v=20261124", effect: "/audio/effects/truck.mp3?v=20261124", effectHint: "正在听引擎声", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3?v=20261124", color: "#DDECF4", accent: "#477D98" },
-      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3?v=20261124", effect: "/audio/effects/rocket.mp3?v=20261124", effectHint: "正在听发射声", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3?v=20261124", color: "#E5E6FA", accent: "#676DB1" },
+      { name: "出租车", pinyin: "chū zū chē", emoji: "🚕", sound: "嘀嘀！", prompt: "招招手就来啦", audio: "/audio/taxi.mp3", effect: "/audio/effects/taxi.mp3?v=20261124", effectHint: "正在听喇叭声", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/taxi.mp3", color: "#FFF0B6", accent: "#BD8518" },
+      { name: "货车", pinyin: "huò chē", emoji: "🚚", sound: "轰隆隆！", prompt: "帮大家运东西", audio: "/audio/truck.mp3", effect: "/audio/effects/truck.mp3?v=20261124", effectHint: "正在听引擎声", effectDuration: 3800, effectRepeats: 1, lesson: "/audio/lessons/truck.mp3", color: "#DDECF4", accent: "#477D98" },
+      { name: "火箭", pinyin: "huǒ jiàn", emoji: "🚀", sound: "轰——！", prompt: "飞向高高的天空", audio: "/audio/rocket.mp3", effect: "/audio/effects/rocket.mp3?v=20261124", effectHint: "正在听发射声", effectDuration: 4200, effectRepeats: 1, effectVolume: 0.48, lesson: "/audio/lessons/rocket.mp3", color: "#E5E6FA", accent: "#676DB1" },
       { name: "滑板", pinyin: "huá bǎn", emoji: "🛹", sound: "咕噜咕噜！", prompt: "站稳才能向前滑", audio: "/audio/skateboard.mp3", effect: "/audio/effects/skateboard.mp3", effectDuration: 3600, effectRepeats: 1, lesson: "/audio/lessons/skateboard.mp3", color: "#F2DFD3", accent: "#A96845" },
       { name: "蒸汽火车", pinyin: "zhēng qì huǒ chē", emoji: "🚂", sound: "呜——！", prompt: "烟囱冒出白白的气", audio: "/audio/locomotive.mp3", effect: "/audio/effects/locomotive.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/locomotive.mp3", color: "#E3E4EA", accent: "#626A78" },
       { name: "拖拉机", pinyin: "tuō lā jī", emoji: "🚜", sound: "突突突！", prompt: "田野里的好帮手", audio: "/audio/tractor.mp3", effect: "/audio/effects/tractor.mp3", effectDuration: 4200, effectRepeats: 1, lesson: "/audio/lessons/tractor.mp3", color: "#E2EEC8", accent: "#6F8E36" },
@@ -91,51 +91,61 @@ const categories: Record<CategoryKey, { label: string; icon: string; items: Card
     label: "水果",
     icon: "🍎",
     items: [
-      { name: "苹果", pinyin: "píng guǒ", emoji: "🍎", sound: "红红圆圆", prompt: "咬一口，咔嚓咔嚓", audio: "/audio/apple.mp3", effect: "/audio/features/apple.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/apple.mp3", color: "#FFE0DA", accent: "#D9574F" },
-      { name: "香蕉", pinyin: "xiāng jiāo", emoji: "🍌", sound: "弯弯软软", prompt: "像一弯小月亮", audio: "/audio/banana.mp3", effect: "/audio/features/banana.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/banana.mp3", color: "#FFF1B8", accent: "#C89418" },
-      { name: "橙子", pinyin: "chéng zi", emoji: "🍊", sound: "橙橙圆圆", prompt: "里面藏着小橘瓣", audio: "/audio/orange.mp3", effect: "/audio/features/orange.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/orange.mp3", color: "#FFE1B8", accent: "#D97722" },
-      { name: "西瓜", pinyin: "xī guā", emoji: "🍉", sound: "绿皮红瓤", prompt: "夏天吃一口真清甜", audio: "/audio/watermelon.mp3", effect: "/audio/features/watermelon.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/watermelon.mp3", color: "#DDF2CE", accent: "#4C9854" },
-      { name: "草莓", pinyin: "cǎo méi", emoji: "🍓", sound: "红红尖尖", prompt: "身上有好多小点点", audio: "/audio/strawberry.mp3", effect: "/audio/features/strawberry.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/strawberry.mp3", color: "#FFDCE1", accent: "#D64E67" },
-      { name: "葡萄", pinyin: "pú tao", emoji: "🍇", sound: "一颗一颗", prompt: "好多小圆球抱成团", audio: "/audio/grape.mp3", effect: "/audio/features/grape.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/grape.mp3", color: "#E9DDFC", accent: "#7D5AB5" },
-      { name: "梨", pinyin: "lí", emoji: "🍐", sound: "脆脆多汁", prompt: "肚子圆圆，头儿小小", audio: "/audio/pear.mp3", effect: "/audio/features/pear.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/pear.mp3", color: "#EEF2BF", accent: "#839638" },
-      { name: "桃子", pinyin: "táo zi", emoji: "🍑", sound: "粉粉香香", prompt: "中间藏着硬果核", audio: "/audio/peach.mp3", effect: "/audio/features/peach.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/peach.mp3", color: "#FFE0D8", accent: "#D97568" },
-      { name: "菠萝", pinyin: "bō luó", emoji: "🍍", sound: "外衣刺刺", prompt: "头顶戴着绿叶冠", audio: "/audio/pineapple.mp3", effect: "/audio/features/pineapple.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/pineapple.mp3", color: "#FFF0B8", accent: "#B98320" },
-      { name: "芒果", pinyin: "máng guǒ", emoji: "🥭", sound: "黄黄香香", prompt: "果肉软软又甜甜", audio: "/audio/mango.mp3", effect: "/audio/features/mango.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/mango.mp3", color: "#FFE8A8", accent: "#C98225" },
-      { name: "猕猴桃", pinyin: "mí hóu táo", emoji: "🥝", sound: "外棕内绿", prompt: "里面有一圈小黑籽", audio: "/audio/kiwi.mp3", effect: "/audio/features/kiwi.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/kiwi.mp3", color: "#E2EDC8", accent: "#64883F" },
-      { name: "樱桃", pinyin: "yīng táo", emoji: "🍒", sound: "小小红红", prompt: "两颗樱桃手牵手", audio: "/audio/cherry.mp3", effect: "/audio/features/cherry.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/cherry.mp3", color: "#FFD9DE", accent: "#BD3F54" },
-      { name: "蓝莓", pinyin: "lán méi", emoji: "🫐", sound: "蓝蓝小小", prompt: "一颗小小蓝宝石", audio: "/audio/blueberry.mp3", effect: "/audio/features/blueberry.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/blueberry.mp3", color: "#DEE3FA", accent: "#526BB0" },
-      { name: "柠檬", pinyin: "níng méng", emoji: "🍋", sound: "黄黄酸酸", prompt: "闻一闻，清香扑鼻", audio: "/audio/lemon.mp3", effect: "/audio/features/lemon.mp3", effectDuration: 6000, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/lemon.mp3", color: "#FFF4B8", accent: "#AE9120" },
-      { name: "甜瓜", pinyin: "tián guā", emoji: "🍈", sound: "香香甜甜", prompt: "里面藏着许多小种子", audio: "/audio/melon.mp3", effect: "/audio/features/melon.mp3", effectDuration: 6200, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/melon.mp3", color: "#EAF1C9", accent: "#788E3D" },
-      { name: "牛油果", pinyin: "niú yóu guǒ", emoji: "🥑", sound: "绿绿软软", prompt: "中间有一颗大果核", audio: "/audio/avocado.mp3", effect: "/audio/features/avocado.mp3", effectDuration: 6200, effectRepeats: 1, effectVolume: 0.88, lesson: "/audio/lessons/avocado.mp3", color: "#DFEBC8", accent: "#5F823D" },
+      { name: "苹果", pinyin: "píng guǒ", emoji: "🍎", sound: "红红圆圆", prompt: "咬一口，咔嚓咔嚓", audio: "/audio/apple.mp3", effect: "/audio/features/apple.mp3", effectVolume: 0.88, lesson: "/audio/lessons/apple.mp3", color: "#FFE0DA", accent: "#D9574F" },
+      { name: "香蕉", pinyin: "xiāng jiāo", emoji: "🍌", sound: "弯弯软软", prompt: "像一弯小月亮", audio: "/audio/banana.mp3", effect: "/audio/features/banana.mp3", effectVolume: 0.88, lesson: "/audio/lessons/banana.mp3", color: "#FFF1B8", accent: "#C89418" },
+      { name: "橙子", pinyin: "chéng zi", emoji: "🍊", sound: "橙橙圆圆", prompt: "里面藏着小橘瓣", audio: "/audio/orange.mp3", effect: "/audio/features/orange.mp3", effectVolume: 0.88, lesson: "/audio/lessons/orange.mp3", color: "#FFE1B8", accent: "#D97722" },
+      { name: "西瓜", pinyin: "xī guā", emoji: "🍉", sound: "绿皮红瓤", prompt: "夏天吃一口真清甜", audio: "/audio/watermelon.mp3", effect: "/audio/features/watermelon.mp3", effectVolume: 0.88, lesson: "/audio/lessons/watermelon.mp3", color: "#DDF2CE", accent: "#4C9854" },
+      { name: "草莓", pinyin: "cǎo méi", emoji: "🍓", sound: "红红尖尖", prompt: "身上有好多小点点", audio: "/audio/strawberry.mp3", effect: "/audio/features/strawberry.mp3", effectVolume: 0.88, lesson: "/audio/lessons/strawberry.mp3", color: "#FFDCE1", accent: "#D64E67" },
+      { name: "葡萄", pinyin: "pú tao", emoji: "🍇", sound: "一颗一颗", prompt: "好多小圆球抱成团", audio: "/audio/grape.mp3", effect: "/audio/features/grape.mp3", effectVolume: 0.88, lesson: "/audio/lessons/grape.mp3", color: "#E9DDFC", accent: "#7D5AB5" },
+      { name: "梨", pinyin: "lí", emoji: "🍐", sound: "脆脆多汁", prompt: "肚子圆圆，头儿小小", audio: "/audio/pear.mp3", effect: "/audio/features/pear.mp3", effectVolume: 0.88, lesson: "/audio/lessons/pear.mp3", color: "#EEF2BF", accent: "#839638" },
+      { name: "桃子", pinyin: "táo zi", emoji: "🍑", sound: "粉粉香香", prompt: "中间藏着硬果核", audio: "/audio/peach.mp3", effect: "/audio/features/peach.mp3", effectVolume: 0.88, lesson: "/audio/lessons/peach.mp3", color: "#FFE0D8", accent: "#D97568" },
+      { name: "菠萝", pinyin: "bō luó", emoji: "🍍", sound: "外衣刺刺", prompt: "头顶戴着绿叶冠", audio: "/audio/pineapple.mp3", effect: "/audio/features/pineapple.mp3", effectVolume: 0.88, lesson: "/audio/lessons/pineapple.mp3", color: "#FFF0B8", accent: "#B98320" },
+      { name: "芒果", pinyin: "máng guǒ", emoji: "🥭", sound: "黄黄香香", prompt: "果肉软软又甜甜", audio: "/audio/mango.mp3", effect: "/audio/features/mango.mp3", effectVolume: 0.88, lesson: "/audio/lessons/mango.mp3", color: "#FFE8A8", accent: "#C98225" },
+      { name: "猕猴桃", pinyin: "mí hóu táo", emoji: "🥝", sound: "外棕内绿", prompt: "里面有一圈小黑籽", audio: "/audio/kiwi.mp3", effect: "/audio/features/kiwi.mp3", effectVolume: 0.88, lesson: "/audio/lessons/kiwi.mp3", color: "#E2EDC8", accent: "#64883F" },
+      { name: "樱桃", pinyin: "yīng táo", emoji: "🍒", sound: "小小红红", prompt: "两颗樱桃手牵手", audio: "/audio/cherry.mp3", effect: "/audio/features/cherry.mp3", effectVolume: 0.88, lesson: "/audio/lessons/cherry.mp3", color: "#FFD9DE", accent: "#BD3F54" },
+      { name: "蓝莓", pinyin: "lán méi", emoji: "🫐", sound: "蓝蓝小小", prompt: "一颗小小蓝宝石", audio: "/audio/blueberry.mp3", effect: "/audio/features/blueberry.mp3", effectVolume: 0.88, lesson: "/audio/lessons/blueberry.mp3", color: "#DEE3FA", accent: "#526BB0" },
+      { name: "柠檬", pinyin: "níng méng", emoji: "🍋", sound: "黄黄酸酸", prompt: "闻一闻，清香扑鼻", audio: "/audio/lemon.mp3", effect: "/audio/features/lemon.mp3", effectVolume: 0.88, lesson: "/audio/lessons/lemon.mp3", color: "#FFF4B8", accent: "#AE9120" },
+      { name: "甜瓜", pinyin: "tián guā", emoji: "🍈", sound: "香香甜甜", prompt: "里面藏着许多小种子", audio: "/audio/melon.mp3", effect: "/audio/features/melon.mp3", effectVolume: 0.88, lesson: "/audio/lessons/melon.mp3", color: "#EAF1C9", accent: "#788E3D" },
+      { name: "牛油果", pinyin: "niú yóu guǒ", emoji: "🥑", sound: "绿绿软软", prompt: "中间有一颗大果核", audio: "/audio/avocado.mp3", effect: "/audio/features/avocado.mp3", effectVolume: 0.88, lesson: "/audio/lessons/avocado.mp3", color: "#DFEBC8", accent: "#5F823D" },
     ],
   },
   dinosaurs: {
     label: "恐龙",
     icon: "🦕",
     items: [
-      { name: "霸王龙", pinyin: "bà wáng lóng", emoji: "🦖", sound: "嗷呜——", feature: "脑袋大大", prompt: "两条后腿跑得快", audio: "/audio/dinosaurs/names/tyrannosaurus-name.wav", effect: "/audio/dinosaurs/calls/tyrannosaurus.wav", storyAudio: "/audio/dinosaurs/tyrannosaurus-story.mp3", storyStart: 1.26, color: "#F7DFC3", accent: "#A95F35" },
-      { name: "三角龙", pinyin: "sān jiǎo lóng", emoji: "🦕", sound: "哼、昂、哼", feature: "三只尖角", prompt: "头上像戴着大盾牌", audio: "/audio/dinosaurs/names/triceratops-name.wav", effect: "/audio/dinosaurs/calls/triceratops.wav", storyAudio: "/audio/dinosaurs/triceratops-story.mp3", storyStart: 1.55, color: "#DDECCB", accent: "#62864E" },
-      { name: "腕龙", pinyin: "wàn lóng", emoji: "🦕", sound: "呜——呜", feature: "脖子长长", prompt: "能吃到高高的树叶", audio: "/audio/dinosaurs/names/brachiosaurus-name.wav", effect: "/audio/dinosaurs/calls/brachiosaurus.wav", storyAudio: "/audio/dinosaurs/brachiosaurus-story.mp3", storyStart: 1.23, color: "#E1EFD4", accent: "#5F884F" },
-      { name: "剑龙", pinyin: "jiàn lóng", emoji: "🦕", sound: "咯咯、咕", feature: "背板一排排", prompt: "尾巴还有四根尖刺", audio: "/audio/dinosaurs/names/stegosaurus-name.wav", effect: "/audio/dinosaurs/calls/stegosaurus.wav", storyAudio: "/audio/dinosaurs/stegosaurus-story.mp3", storyStart: 1.31, color: "#E6E4F5", accent: "#7469A7" },
-      { name: "迅猛龙", pinyin: "xùn měng lóng", emoji: "🦖", sound: "啾啾啾！", feature: "尾巴长长", prompt: "脚上有弯弯的爪子", audio: "/audio/dinosaurs/names/velociraptor-name.wav", effect: "/audio/dinosaurs/calls/velociraptor.wav", storyAudio: "/audio/dinosaurs/velociraptor-story.mp3", storyStart: 1.53, color: "#F3E1C5", accent: "#9A6A37" },
-      { name: "甲龙", pinyin: "jiǎ lóng", emoji: "🦕", sound: "咕噜、哼", feature: "穿着铠甲", prompt: "尾巴像一把大锤", audio: "/audio/dinosaurs/names/ankylosaurus-name.wav", effect: "/audio/dinosaurs/calls/ankylosaurus.wav", storyAudio: "/audio/dinosaurs/ankylosaurus-story.mp3", storyStart: 1.26, color: "#E0E8CF", accent: "#63794B" },
-      { name: "副栉龙", pinyin: "fù zhì lóng", emoji: "🦕", sound: "呜——", feature: "头冠长长", prompt: "像一根弯弯的管子", audio: "/audio/dinosaurs/names/parasaurolophus-name.wav", effect: "/audio/dinosaurs/calls/parasaurolophus.wav", storyAudio: "/audio/dinosaurs/parasaurolophus-story.mp3", storyStart: 1.51, color: "#F6DFC9", accent: "#B36743" },
-      { name: "棘龙", pinyin: "jí lóng", emoji: "🦖", sound: "咕噜、嗷", feature: "背上高高的帆", prompt: "长嘴巴像鳄鱼", audio: "/audio/dinosaurs/names/spinosaurus-name.wav", effect: "/audio/dinosaurs/calls/spinosaurus.wav", storyAudio: "/audio/dinosaurs/spinosaurus-story.mp3", storyStart: 1.31, color: "#D8EAE8", accent: "#4E817D" },
-      { name: "无齿翼龙", pinyin: "wú chǐ yì lóng", emoji: "🪽", sound: "咿呀、咿呀", feature: "翅膀大大", prompt: "乘着风在天空滑翔", audio: "/audio/dinosaurs/names/pteranodon-name.wav", effect: "/audio/dinosaurs/calls/pteranodon.wav", storyAudio: "/audio/dinosaurs/pteranodon-story.mp3", storyStart: 1.65, color: "#DCEBFA", accent: "#557FA9" },
-      { name: "雷龙", pinyin: "léi lóng", emoji: "🦕", sound: "轰隆、隆", feature: "身体壮壮", prompt: "尾巴像长长的鞭子", audio: "/audio/dinosaurs/names/brontosaurus-name.wav", effect: "/audio/dinosaurs/calls/brontosaurus.wav", storyAudio: "/audio/dinosaurs/brontosaurus-story.mp3", storyStart: 1.4, color: "#E3E9CF", accent: "#718044" },
-      { name: "梁龙", pinyin: "liáng lóng", emoji: "🦕", sound: "呜、呜——", feature: "身体长长", prompt: "尾巴又细又长", audio: "/audio/dinosaurs/names/diplodocus-name.wav", effect: "/audio/dinosaurs/calls/diplodocus.wav", storyAudio: "/audio/dinosaurs/diplodocus-story.mp3", storyStart: 1.38, color: "#D7ECF2", accent: "#4D8395" },
-      { name: "异特龙", pinyin: "yì tè lóng", emoji: "🦖", sound: "嗷、嗷呜", feature: "三根手指", prompt: "用两条后腿走路", audio: "/audio/dinosaurs/names/allosaurus-name.wav", effect: "/audio/dinosaurs/calls/allosaurus.wav", storyAudio: "/audio/dinosaurs/allosaurus-story.mp3", storyStart: 1.58, color: "#F5E0C1", accent: "#A76B32" },
-      { name: "双冠龙", pinyin: "shuāng guān lóng", emoji: "🦖", sound: "咿咿呀", feature: "头顶双冠", prompt: "两片头冠真醒目", audio: "/audio/dinosaurs/names/dilophosaurus-name.wav", effect: "/audio/dinosaurs/calls/dilophosaurus.wav", storyAudio: "/audio/dinosaurs/dilophosaurus-story.mp3", storyStart: 1.72, color: "#F8DDD0", accent: "#B85E42" },
-      { name: "食肉牛龙", pinyin: "shí ròu niú lóng", emoji: "🦖", sound: "哼、吼吼", feature: "眼上有角", prompt: "前肢小小的", audio: "/audio/dinosaurs/names/carnotaurus-name.wav", effect: "/audio/dinosaurs/calls/carnotaurus.wav", storyAudio: "/audio/dinosaurs/carnotaurus-story.mp3", storyStart: 1.93, color: "#F3D4CD", accent: "#A9493D" },
-      { name: "禽龙", pinyin: "qín lóng", emoji: "🦕", sound: "咕、昂——", feature: "拇指尖尖", prompt: "嘴巴像小鸟的喙", audio: "/audio/dinosaurs/names/iguanodon-name.wav", effect: "/audio/dinosaurs/calls/iguanodon.wav", storyAudio: "/audio/dinosaurs/iguanodon-story.mp3", storyStart: 1.43, color: "#DFEACB", accent: "#62824A" },
-      { name: "肿头龙", pinyin: "zhǒng tóu lóng", emoji: "🦕", sound: "咯咯咯、呜", feature: "头顶圆圆", prompt: "头骨又厚又结实", audio: "/audio/dinosaurs/names/pachycephalosaurus-name.wav", effect: "/audio/dinosaurs/calls/pachycephalosaurus.wav", storyAudio: "/audio/dinosaurs/pachycephalosaurus-story.mp3", storyStart: 1.61, color: "#F8E7B9", accent: "#A87B2E" },
-      { name: "镰刀龙", pinyin: "lián dāo lóng", emoji: "🦖", sound: "嘎、咿咿", feature: "爪子长长", prompt: "前爪像弯弯的镰刀", audio: "/audio/dinosaurs/names/therizinosaurus-name.wav", effect: "/audio/dinosaurs/calls/therizinosaurus.wav", storyAudio: "/audio/dinosaurs/therizinosaurus-story.mp3", storyStart: 1.61, color: "#E6DCF2", accent: "#7860A0" },
-      { name: "鸭嘴龙", pinyin: "yā zuǐ lóng", emoji: "🦕", sound: "呱呱、昂", feature: "嘴巴扁扁", prompt: "像鸭嘴一样宽", audio: "/audio/dinosaurs/names/hadrosaurus-name.wav", effect: "/audio/dinosaurs/calls/hadrosaurus.wav", storyAudio: "/audio/dinosaurs/hadrosaurus-story.mp3", storyStart: 1.64, color: "#D7ECE5", accent: "#4C8573" },
-      { name: "恐爪龙", pinyin: "kǒng zhǎo lóng", emoji: "🦖", sound: "咕啾、啾", feature: "脚爪弯弯", prompt: "后脚有大镰刀爪", audio: "/audio/dinosaurs/names/deinonychus-name.wav", effect: "/audio/dinosaurs/calls/deinonychus.wav", storyAudio: "/audio/dinosaurs/deinonychus-story.mp3", storyStart: 1.61, color: "#DCE4F4", accent: "#536FA2" },
-      { name: "阿根廷龙", pinyin: "ā gēn tíng lóng", emoji: "🦕", sound: "呜隆——", feature: "身体巨大", prompt: "四条腿像大柱子", audio: "/audio/dinosaurs/names/argentinosaurus-name.wav", effect: "/audio/dinosaurs/calls/argentinosaurus.wav", storyAudio: "/audio/dinosaurs/argentinosaurus-story.mp3", storyStart: 1.82, color: "#E1E5EA", accent: "#687586" },
+      { name: "霸王龙", pinyin: "bà wáng lóng", emoji: "🦖", sound: "嗷呜——", feature: "脑袋大大", prompt: "两条后腿跑得快", audio: "/audio/dinosaurs/names/tyrannosaurus-name.wav", effect: "/audio/dinosaurs/calls/tyrannosaurus.wav", storyAudio: "/audio/dinosaurs/tyrannosaurus-story.mp3", color: "#F7DFC3", accent: "#A95F35" },
+      { name: "三角龙", pinyin: "sān jiǎo lóng", emoji: "🦕", sound: "哼、昂、哼", feature: "三只尖角", prompt: "头上像戴着大盾牌", audio: "/audio/dinosaurs/names/triceratops-name.wav", effect: "/audio/dinosaurs/calls/triceratops.wav", storyAudio: "/audio/dinosaurs/triceratops-story.mp3", color: "#DDECCB", accent: "#62864E" },
+      { name: "腕龙", pinyin: "wàn lóng", emoji: "🦕", sound: "呜——呜", feature: "脖子长长", prompt: "能吃到高高的树叶", audio: "/audio/dinosaurs/names/brachiosaurus-name.wav", effect: "/audio/dinosaurs/calls/brachiosaurus.wav", storyAudio: "/audio/dinosaurs/brachiosaurus-story.mp3", color: "#E1EFD4", accent: "#5F884F" },
+      { name: "剑龙", pinyin: "jiàn lóng", emoji: "🦕", sound: "咯咯、咕", feature: "背板一排排", prompt: "尾巴还有四根尖刺", audio: "/audio/dinosaurs/names/stegosaurus-name.wav", effect: "/audio/dinosaurs/calls/stegosaurus.wav", storyAudio: "/audio/dinosaurs/stegosaurus-story.mp3", color: "#E6E4F5", accent: "#7469A7" },
+      { name: "迅猛龙", pinyin: "xùn měng lóng", emoji: "🦖", sound: "啾啾啾！", feature: "尾巴长长", prompt: "脚上有弯弯的爪子", audio: "/audio/dinosaurs/names/velociraptor-name.wav", effect: "/audio/dinosaurs/calls/velociraptor.wav", storyAudio: "/audio/dinosaurs/velociraptor-story.mp3", color: "#F3E1C5", accent: "#9A6A37" },
+      { name: "甲龙", pinyin: "jiǎ lóng", emoji: "🦕", sound: "咕噜、哼", feature: "穿着铠甲", prompt: "尾巴像一把大锤", audio: "/audio/dinosaurs/names/ankylosaurus-name.wav", effect: "/audio/dinosaurs/calls/ankylosaurus.wav", storyAudio: "/audio/dinosaurs/ankylosaurus-story.mp3", color: "#E0E8CF", accent: "#63794B" },
+      { name: "副栉龙", pinyin: "fù zhì lóng", emoji: "🦕", sound: "呜——", feature: "头冠长长", prompt: "像一根弯弯的管子", audio: "/audio/dinosaurs/names/parasaurolophus-name.wav", effect: "/audio/dinosaurs/calls/parasaurolophus.wav", storyAudio: "/audio/dinosaurs/parasaurolophus-story.mp3", color: "#F6DFC9", accent: "#B36743" },
+      { name: "棘龙", pinyin: "jí lóng", emoji: "🦖", sound: "咕噜、嗷", feature: "背上高高的帆", prompt: "长嘴巴像鳄鱼", audio: "/audio/dinosaurs/names/spinosaurus-name.wav", effect: "/audio/dinosaurs/calls/spinosaurus.wav", storyAudio: "/audio/dinosaurs/spinosaurus-story.mp3", color: "#D8EAE8", accent: "#4E817D" },
+      { name: "无齿翼龙", pinyin: "wú chǐ yì lóng", emoji: "🪽", sound: "咿呀、咿呀", feature: "翅膀大大", prompt: "乘着风在天空滑翔", audio: "/audio/dinosaurs/names/pteranodon-name.wav", effect: "/audio/dinosaurs/calls/pteranodon.wav", storyAudio: "/audio/dinosaurs/pteranodon-story.mp3", color: "#DCEBFA", accent: "#557FA9" },
+      { name: "雷龙", pinyin: "léi lóng", emoji: "🦕", sound: "轰隆、隆", feature: "身体壮壮", prompt: "尾巴像长长的鞭子", audio: "/audio/dinosaurs/names/brontosaurus-name.wav", effect: "/audio/dinosaurs/calls/brontosaurus.wav", storyAudio: "/audio/dinosaurs/brontosaurus-story.mp3", color: "#E3E9CF", accent: "#718044" },
+      { name: "梁龙", pinyin: "liáng lóng", emoji: "🦕", sound: "呜、呜——", feature: "身体长长", prompt: "尾巴又细又长", audio: "/audio/dinosaurs/names/diplodocus-name.wav", effect: "/audio/dinosaurs/calls/diplodocus.wav", storyAudio: "/audio/dinosaurs/diplodocus-story.mp3", color: "#D7ECF2", accent: "#4D8395" },
+      { name: "异特龙", pinyin: "yì tè lóng", emoji: "🦖", sound: "嗷、嗷呜", feature: "三根手指", prompt: "用两条后腿走路", audio: "/audio/dinosaurs/names/allosaurus-name.wav", effect: "/audio/dinosaurs/calls/allosaurus.wav", storyAudio: "/audio/dinosaurs/allosaurus-story.mp3", color: "#F5E0C1", accent: "#A76B32" },
+      { name: "双冠龙", pinyin: "shuāng guān lóng", emoji: "🦖", sound: "咿咿呀", feature: "头顶双冠", prompt: "两片头冠真醒目", audio: "/audio/dinosaurs/names/dilophosaurus-name.wav", effect: "/audio/dinosaurs/calls/dilophosaurus.wav", storyAudio: "/audio/dinosaurs/dilophosaurus-story.mp3", color: "#F8DDD0", accent: "#B85E42" },
+      { name: "食肉牛龙", pinyin: "shí ròu niú lóng", emoji: "🦖", sound: "哼、吼吼", feature: "眼上有角", prompt: "前肢小小的", audio: "/audio/dinosaurs/names/carnotaurus-name.wav", effect: "/audio/dinosaurs/calls/carnotaurus.wav", storyAudio: "/audio/dinosaurs/carnotaurus-story.mp3", color: "#F3D4CD", accent: "#A9493D" },
+      { name: "禽龙", pinyin: "qín lóng", emoji: "🦕", sound: "咕、昂——", feature: "拇指尖尖", prompt: "嘴巴像小鸟的喙", audio: "/audio/dinosaurs/names/iguanodon-name.wav", effect: "/audio/dinosaurs/calls/iguanodon.wav", storyAudio: "/audio/dinosaurs/iguanodon-story.mp3", color: "#DFEACB", accent: "#62824A" },
+      { name: "肿头龙", pinyin: "zhǒng tóu lóng", emoji: "🦕", sound: "咯咯咯、呜", feature: "头顶圆圆", prompt: "头骨又厚又结实", audio: "/audio/dinosaurs/names/pachycephalosaurus-name.wav", effect: "/audio/dinosaurs/calls/pachycephalosaurus.wav", storyAudio: "/audio/dinosaurs/pachycephalosaurus-story.mp3", color: "#F8E7B9", accent: "#A87B2E" },
+      { name: "镰刀龙", pinyin: "lián dāo lóng", emoji: "🦖", sound: "嘎、咿咿", feature: "爪子长长", prompt: "前爪像弯弯的镰刀", audio: "/audio/dinosaurs/names/therizinosaurus-name.wav", effect: "/audio/dinosaurs/calls/therizinosaurus.wav", storyAudio: "/audio/dinosaurs/therizinosaurus-story.mp3", color: "#E6DCF2", accent: "#7860A0" },
+      { name: "鸭嘴龙", pinyin: "yā zuǐ lóng", emoji: "🦕", sound: "呱呱、昂", feature: "嘴巴扁扁", prompt: "像鸭嘴一样宽", audio: "/audio/dinosaurs/names/hadrosaurus-name.wav", effect: "/audio/dinosaurs/calls/hadrosaurus.wav", storyAudio: "/audio/dinosaurs/hadrosaurus-story.mp3", color: "#D7ECE5", accent: "#4C8573" },
+      { name: "恐爪龙", pinyin: "kǒng zhǎo lóng", emoji: "🦖", sound: "咕啾、啾", feature: "脚爪弯弯", prompt: "后脚有大镰刀爪", audio: "/audio/dinosaurs/names/deinonychus-name.wav", effect: "/audio/dinosaurs/calls/deinonychus.wav", storyAudio: "/audio/dinosaurs/deinonychus-story.mp3", color: "#DCE4F4", accent: "#536FA2" },
+      { name: "阿根廷龙", pinyin: "ā gēn tíng lóng", emoji: "🦕", sound: "呜隆——", feature: "身体巨大", prompt: "四条腿像大柱子", audio: "/audio/dinosaurs/names/argentinosaurus-name.wav", effect: "/audio/dinosaurs/calls/argentinosaurus.wav", storyAudio: "/audio/dinosaurs/argentinosaurus-story.mp3", color: "#E1E5EA", accent: "#687586" },
     ],
   },
 };
+
+// The map, games and learning cards must all receive the same versioned paths,
+// including when a second tap compares the requested clip with the active one.
+for (const { items } of Object.values(categories)) {
+  for (const card of items) {
+    for (const field of ["audio", "effect", "lesson", "storyAudio"] as const) {
+      if (card[field]) card[field] = cardAudio(card[field]);
+    }
+  }
+}
 
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
@@ -225,7 +235,7 @@ export default function Home() {
     window.navigator.vibrate?.(18);
   };
 
-  const playClip = (src: string, volume: number, session: number, maxDuration?: number, start = 0) => (
+  const playClip = (src: string, volume: number, session: number, maxDuration?: number) => (
     new Promise<void>((resolve) => {
       if (!src || session !== playbackSession.current) {
         resolve();
@@ -246,7 +256,6 @@ export default function Home() {
 
       audio.preload = "auto";
       audio.src = src;
-      if (start > 0) audio.currentTime = start;
       audio.volume = volume;
       audio.onended = finishClip;
       audio.onerror = finishClip;
@@ -267,7 +276,7 @@ export default function Home() {
       audio.onplaying = () => {
         if (finished) return;
         if (speakingTimer.current) clearTimeout(speakingTimer.current);
-        if (maxDuration) limit(Math.max(0, maxDuration - (audio.currentTime - start) * 1000));
+        if (maxDuration) limit(Math.max(0, maxDuration - audio.currentTime * 1000));
       };
       limit(8000);
       void audio.play().catch(finishClip);
@@ -286,7 +295,7 @@ export default function Home() {
     if (lessonOn) {
       setPlayStage("lesson");
       if (entry.storyAudio) {
-        await playClip(entry.storyAudio, 0.94, session, undefined, entry.storyStart);
+        await playClip(entry.storyAudio, 0.94, session);
       } else {
         await playClip(entry.lesson ?? "", 0.88, session);
       }
@@ -305,7 +314,6 @@ export default function Home() {
     if (session === playbackSession.current) await playSoundAndLesson(session, entry);
   };
 
-  // Each animal's name clip is already a short greeting ("小狗狗来啦！").
   // A second tap can change the pose without cutting the sentence in half.
   const greetAnimal = () => {
     if (!speakerOn || !item.audio) return;

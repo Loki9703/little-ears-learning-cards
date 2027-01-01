@@ -161,7 +161,8 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   // A map tap can request a different entry from the card behind it. Keep
   // the same entry for the name, the call and the following story.
   assert.match(page, /await playClip\(entry\.audio\b[\s\S]*?await playSoundAndLesson\(session, entry\)/);
-  assert.match(page, /await playClip\(entry\.effect\b[\s\S]*?if \(lessonOn\)[\s\S]*?await playClip\(entry\.storyAudio, .*entry\.storyStart\)/);
+  assert.match(page, /await playClip\(entry\.effect\b[\s\S]*?if \(lessonOn\)[\s\S]*?await playClip\(entry\.storyAudio, 0\.94, session\)/);
+  assert.doesNotMatch(page, /storyStart|audio\.currentTime\s*=/);
   assert.doesNotMatch(page, /speechSynthesis|SpeechSynthesisUtterance|speakText|narration/);
   assert.doesNotMatch(page, /lessonOn \? item\.storyAudio : item\.shortAudio/);
   assert.doesNotMatch(page, /shortAudio|shortDuration|\/audio\/dinosaurs\/short\//);
@@ -171,8 +172,6 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
     const card = dinosaurSection.split("\n").find((line) => line.includes(file));
     assert.ok(card?.includes('effect: "/audio/dinosaurs/calls/' + slug + '.wav"'), slug);
     assert.ok(card.includes('storyAudio: "/audio/dinosaurs/' + slug + '-story.mp3"'), slug);
-    const start = Number(card.match(/storyStart: ([\d.]+)/)?.[1]);
-    assert.ok(start > 0 && start < 2.5, slug);
   }
   assert.match(scene, /dinosaurIllustrationByName/);
   assert.match(scene, /dinosaur-world/);

@@ -35,6 +35,8 @@ In baby mode, tap a fruit to pick it, tap it on the board for each preparation s
 
 The games play the Mandarin recordings in `public/audio/play`. Edit `app/play/prompts.json`, install uv and FFmpeg, then run `uv run scripts/render-play-prompts.py glow` to rebuild the lantern and fireworks lines. Use a single cue ID or omit the prefix for all prompts. During production, edge-tts sends the text to the Xiaoxiao Mandarin voice service and caches the recordings locally. Commit the updated WAVs and `app/play/voiceVersions.json` together so browsers refresh only the recordings that changed.
 
+Card names, features and lessons use the same speaker. Edit `app/cards/lines.json` or the orchard's `discovery` captions in `app/orchard/garden.ts`. Run `uv run scripts/render-play-prompts.py --cards duck apple` to render two cards, or omit the IDs to render all cards. Commit the updated recordings together with `app/cards/voiceVersions.json`. Animal calls, vehicle sounds and dinosaur calls are produced separately.
+
 ### Animal map
 
 Tap 大地图 at the top left of the zoo to explore one island with all 21 animals. The duck and goose share a lily pond, the frog jumps between two lily pads, and the fish follows the river. Cross the wooden bridges to find the panda in the bamboo grove and the elephant and lion on the savanna.
@@ -153,7 +155,7 @@ public/
 4. Configure basic poses in `app/animalMotion.ts`, habitats and zoo actions in `app/zoo/motion.ts`, and zoo props in `app/zoo/effects.ts`. Dinosaur artwork mappings and rigs live in `app/dinosaurMotion.ts`, with actions and props in `app/valley/motion.ts` and `app/valley/effects.ts`. Both themes share the controls in `app/valley/Explorer.tsx` and the animation clock in `app/valley/stage.ts`.
 5. Test the card on portrait mobile, desktop, and reduced-motion settings.
 
-The dinosaur calls and mouth movements ship with the project. To adjust the voices, edit the scores in `scripts/render-dinosaur-calls.py` and run `uv run scripts/render-dinosaur-calls.py` from the project root. Set each card's `storyStart` in seconds within the pause after the spoken story title.
+The dinosaur calls and mouth movements ship with the project. To adjust the calls, edit the scores in `scripts/render-dinosaur-calls.py` and run `uv run scripts/render-dinosaur-calls.py` from the project root. Record dinosaur names and stories separately so each story can play from the beginning after the call.
 
 ## Deployment
 
