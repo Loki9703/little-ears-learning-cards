@@ -1,0 +1,249 @@
+.animal-map .island-field button.treasure-crate {
+  position: absolute;
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  touch-action: none;
+  border-radius: 20px;
+}
+.treasure-crate .kite-chest { width: 100%; }
+.treasure-crate .kite-sail {
+  position: absolute;
+  width: 58%;
+  bottom: 55%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px white);
+}
+.chest-gems {
+  display: flex;
+  justify-content: center;
+  position: absolute;
+  bottom: 77%;
+  width: 100%;
+  pointer-events: none;
+}
+.chest-gems svg { width: 34%; filter: drop-shadow(0 1px white); }
+.island-field:is([data-story="trail"],[data-demo]) .treasure-crate { visibility: hidden; }
+.treasure-crate:focus-visible { outline-color: #fff5ae; }
+.animal-map .island-footer button.hunt-door {
+  justify-self: center;
+  width: auto;
+  min-width: 168px;
+  background: linear-gradient(#fff7bc, #ffe17d);
+  color: #703d14;
+  box-shadow: 0 3px #db8c27, 0 6px 12px #70443338;
+  border: 2px solid #fffcda;
+  gap: 7px;
+}
+.hunt-door .kite-chest { width: 48px; height: 43px; }
+.animal-map .valley-catalog .kite-shelf {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(4px, 1.4vw, 16px);
+  flex-shrink: 0;
+}
+.animal-map .valley-catalog .kite-shelf button {
+  height: clamp(48px, 8.3vmin, 72px);
+  padding: 2px;
+  border-radius: 18px;
+  background: #e1f5fc;
+  min-width: 0;
+  color: #673814;
+  border: 2px solid #acdfea;
+  position: relative;
+  aspect-ratio: 1.14;
+}
+.animal-map .valley-catalog .kite-shelf button[data-owned="false"] {
+  background: var(--valley-tint);
+  border: 2px dashed #ceac68;
+}
+.kite-shelf .kite-sail { width: 100%; height: 100%; }
+.kite-shelf [data-owned=false] .kite-sail { opacity: .46; }
+.kite-shelf [data-kite] .kite-chest { width: 49%; position: absolute; bottom: 0; right: 0; }
+.animal-map .valley-catalog .kite-shelf .shelf-hunt {
+  background: #ffe382;
+  border: none;
+  padding: 2px 15px 2px 8px;
+  gap: 6px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+  line-height: 1.2;
+  font-size: clamp(15px, 2.6vmin, 20px);
+  box-shadow: 0 3px #e59733;
+}
+.kite-shelf .shelf-hunt .kite-chest { height: 90%; width: auto; }
+.kite-shelf small { display: block; font-size: 12px; }
+
+.little-ears .dino-valley.animal-map[data-hunt] .valley-header.family-header {
+  grid-template-columns: 1fr auto 1fr;
+}
+.animal-map .family-header .hunt-progress {
+  padding: 5px clamp(9px, 3vw, 22px);
+  min-height: 48px;
+  border-radius: 32px;
+  font-size: clamp(15px, 3.8vw, 20px);
+  color: #54311d;
+  background: #fff8dd;
+  box-shadow: 0 3px #f4ca7f, 0 6px 10px #17445433;
+  gap: clamp(3px, 1.3vw, 12px);
+  white-space: nowrap;
+}
+.hunt-progress .gem-slot { display: block; width: clamp(29px, 8.9vw, 41px); }
+.hunt-progress .gem-slot svg { display: block; width: 100%; }
+.hunt-progress .kite-sail { height: 42px; }
+.island-world button[data-signal] {
+  outline: 6px dashed #fffbeb;
+  outline-offset: 3px;
+  filter: drop-shadow(0 0 6px #ffb800);
+}
+.island-world button[data-signal]::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  left: calc(50% - 13px);
+  top: -28%;
+  border: 4px solid white;
+  rotate: 45deg;
+  border-radius: 60% 60% 16% 60%;
+  background: #ffbb17;
+  box-shadow: 0 0 0 2px #d08014;
+}
+.hunt-tray, .kite-controls {
+  position: absolute;
+  bottom: max(clamp(11px, 2.8vh, 26px), env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 25px);
+}
+.animal-map :is(.hunt-tray,.kite-controls) button {
+  min-height: clamp(56px, 10vh, 74px);
+  border-radius: 45px;
+  font-size: clamp(16px, 4.2vw, 22px);
+  box-shadow: 0 4px #d79024, 0 8px 12px #55332236;
+  background: #ffe184;
+  color: #683820;
+}
+.animal-map .hunt-tray .hunt-clue, .animal-map .kite-controls .kite-wind {
+  background: #fff9df;
+  color: #285544;
+  border: 3px solid #ffca44;
+  padding: 1px 16px 1px 4px;
+}
+.hunt-picture { display: inline-flex; width: clamp(49px, 8vh, 68px); aspect-ratio: 1; }
+.hunt-picture > svg { height: 100%; width: 100%; }
+.hunt-clue > svg { color: #eb9525; }
+.animal-map .hunt-tray .hunt-next { padding: 2px 18px 2px 9px; }
+.hunt-next svg:first-child, .kite-controls .kite-wind svg { width: clamp(50px, 9vh, 67px); height: 53px; }
+.animal-map .hunt-tray .hunt-help { padding: 0 15px; }
+.hunt-help svg { fill: #fff6bb; }
+.animal-map[data-hunt=flying] .island-field::after { background: light-dark(#0c53791c, #17256552); }
+.kite-sky {
+  position: absolute;
+  inset: max(82px, calc(env(safe-area-inset-top) + 60px)) max(5px, env(safe-area-inset-right))
+    max(105px, calc(env(safe-area-inset-bottom) + 82px)) max(5px, env(safe-area-inset-left));
+  outline: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.kite-sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.animal-map .kite-sky button[data-cloud] {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  touch-action: none;
+  filter: drop-shadow(0 4px 5px #16568547);
+}
+.kite-sky button[data-cloud] > svg { width: 100%; }
+.kite-sky button[data-cloud] { z-index: 1; }
+.animal-map .kite-sky button[data-cloud][hidden] { display: none; }
+.kite-pilot {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  width: var(--kite-unit);
+  translate: -50% -50%;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 2px 0 white) drop-shadow(0 -2px 0 white) drop-shadow(2px 6px 4px #1739435e);
+}
+.kite-pilot .kite-sail { display: block; width: 100%; }
+.kite-rainbow {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  width: min(81%, 69vh, 650px);
+  translate: -50% 0;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px #33595b33);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animal-map[data-frozen="false"] .treasure-crate .kite-chest { animation: chest-wink 5.4s 2s infinite; transform-origin: center 80%; }
+  .animal-map[data-frozen="false"] [data-signal] { animation: treasure-glow 1s ease-in-out infinite alternate; }
+  .kite-pilot .kite-sail, .kite-rainbow { animation: take-wing .65s cubic-bezier(.3,1.5,.65,1) both; }
+  .animal-map[data-frozen="true"] :is(.kite-pilot .kite-sail,.kite-rainbow) { animation: none; }
+  .animal-map[data-frozen="false"] [data-cloud] > svg { animation: kite-cloud 2s ease-in-out infinite alternate; }
+  [data-cloud="1"] > svg { animation-delay: -.6s !important; }
+  [data-cloud="2"] > svg { animation-delay: -1.2s !important; }
+}
+@keyframes chest-wink {
+  4% { transform: rotate(-7deg); }
+  8% { transform: translateY(-5px) rotate(7deg); }
+  12% { transform: rotate(-4deg); }
+  16%,100% { transform: none; }
+}
+@keyframes treasure-glow { to { outline-offset: 12px; } }
+@keyframes take-wing { from { opacity: 0; scale: .18; } to { opacity: 1; scale: 1; } }
+@keyframes kite-cloud { to { translate: 0 -6px; } }
+@media (max-width: 835px), (max-height: 480px) {
+  .animal-map .island-footer button.hunt-door {
+    min-width: 0;
+    min-height: 60px;
+    padding: 0 5px;
+    line-height: 1.2;
+    width: min(100%, 212px);
+    gap: 5px;
+    border-radius: 23px;
+  }
+}
+@media (max-width: 469px) {
+  .animal-map .island-footer button.hunt-door {
+    flex-direction: column;
+    font-size: 13px;
+    gap: 0;
+  }
+  .hunt-door .kite-chest { width: 39px; height: 35px; }
+  .animal-map .valley-catalog .kite-shelf .shelf-hunt { padding: 2px 6px; gap: 2px; }
+  .kite-shelf .shelf-hunt .kite-chest { width: 33px; }
+  .animal-map .valley-catalog .kite-shelf button { flex: 1; aspect-ratio: auto; }
+  .animal-map .valley-catalog .kite-shelf .shelf-hunt { flex: none; }
+}
+@media (max-width: 374px) {
+  .animal-map .valley-catalog .kite-shelf { gap: 4px; }
+  .kite-shelf .shelf-hunt .kite-chest { display: none; }
+  .animal-map .hunt-tray .hunt-help { padding-inline: 10px; }
+  .animal-map .hunt-tray .hunt-clue { gap: 4px; padding-inline-end: 10px; }
+  .hunt-tray .hunt-clue > svg { display: none; }
+}
+@media (max-height: 480px) {
+  .kite-sky {
+    top: max(70px, calc(env(safe-area-inset-top) + 55px));
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 65px));
+  }
+  .hunt-tray, .kite-controls { bottom: max(9px, env(safe-area-inset-bottom)); }
+  .animal-map :is(.hunt-tray,.kite-controls) button { min-height: 54px; }
+  .kite-controls .kite-wind svg, .hunt-next svg:first-child { height: 44px; }
+}

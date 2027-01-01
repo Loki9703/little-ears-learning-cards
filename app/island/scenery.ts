@@ -7,6 +7,15 @@ export const pads = [{ x: 1058, y: 794 }, { x: 1170, y: 773 }];
 export const riverX = (y: number) => 1340 - 98 * Math.cos((y - 225) / 117);
 export const riverHalfWidth = (y: number) => Math.max(48, Math.min(116, 48 + (y - 220) * .2));
 
+// Sample the same curves as the illustration, in unscaled map coordinates.
+function waterTest(c: Brush) {
+  const coast = new Path2D(shore);
+  const lake = new Path2D(pool);
+  const stream = new Path2D(riverPath(220, island.height));
+  return (x: number, y: number) =>
+    !c.isPointInPath(coast, x, y) || c.isPointInPath(lake, x, y) || c.isPointInPath(stream, x, y);
+}
+
 // The riverbed and the moving highlights share the exact same bends.
 export function riverPath(top: number, bottom: number, inset = 0) {
   const bank = (side: number, y: number) => (riverX(y) + side * (riverHalfWidth(y) - inset)) + " " + y;
@@ -141,19 +150,28 @@ function windmill(c: Brush) {
     path(c, "M-53-126Q-47-175 0-184Q47-175 53-126Z", "#ed6250");
     path(c, "M-20 0V-32A20 20 0 0 1 20-32V0Z", "#ab633c");
     oval(c, 0, -67, 12, 12, "#478b9b");
+  });
+}
+
+// Cache the sails behind the animals. A bird passing the mill stays in
+// front of the blades, including on a zoomed or paused map.
+export function paintRotor(canvas: HTMLCanvasElement) {
+  canvas.width = canvas.height = 440;
+  const c = canvas.getContext("2d")!;
+  place(c, 220, 220, 2, () => {
     for (let i = 0; i < 4; i++) {
-      place(c, 0, -123, 1, () => {
+      place(c, 0, 0, 1, () => {
         stroke(c, "M0 0V-102", "#935135", 9);
         path(c, "M0-26V-101H29L16-26Z", "#ffffe5");
         path(c, "M0-84V-101H29L26-84Z", "#ff915e");
       }, .63 + i * Math.PI / 2);
     }
-    oval(c, 0, -123, 16, 16, "#b05334");
-    oval(c, -2, -126, 11, 11, "#ffd25f");
+    oval(c, 0, 0, 16, 16, "#b05334");
+    oval(c, -2, -3, 11, 11, "#ffd25f");
   });
 }
 
-function bridge(c: Brush, y: number) {
+export function bridge(c: Brush, y: number) {
   const span = riverHalfWidth(y) + 52;
   place(c, riverX(y), y, span / 165, () => {
     path(c, "M-165-20Q0-74 165-20V58Q0 13-165 58Z", "#12668665");
@@ -244,7 +262,7 @@ function waterside(c: Brush) {
   for (const pad of pads) lily(c, pad.x, pad.y, 75);
   for (const [x, y, s] of [[872, 583, 1], [932, 557, .6], [997, 531, .61], [1190, 672, .9], [1220, 700, .63], [906, 802, .75]]) {
     lily(c, x, y, 49 * s);
-    if (s < .65) continue;
+    if (s < .65 || x === 872) continue; // The interactive blossom opens on the live layer.
     place(c, x, y - 4, s, () => {
       for (let j = -2; j <= 2; j++) {
         place(c, 0, 0, 1, () => path(c, "M0 2Q-18-9 0-38Q18-9 0 2", j % 2 ? "#ff85ae" : "#ffbfd2"), j * .62);
@@ -261,28 +279,6 @@ function waterside(c: Brush) {
       }, j * .35);
     }
   }
-}
-
-function beach(c: Brush) {
-  // Two small sailing boats, one on either side of the island.
-  for (const [x, y, s] of [[146, 159, .92], [1918, 1118, 1.2]]) {
-    place(c, x, y, s, () => {
-      oval(c, 0, 3, 71, 9, "#148ab675");
-      path(c, "M-55-19H55L32 1H-31Z", "#ac552b");
-      stroke(c, "M-55-18H55M0-18V-107", "#ffce62", 6);
-      path(c, "M-5-99V-29H-52Z", "#ff7155");
-      path(c, "M5-94L50-29H5Z", "#fffceb");
-      stroke(c, "M-65 5H-15M32 8H72", "#b6fffd", 5);
-    });
-  }
-  place(c, 865, 1131, 1, () => {
-    oval(c, 8, 0, 52, 13, "#93632955");
-    stroke(c, "M0 0L23-83", "#ac6637", 9);
-    place(c, 23, -83, 1, () => {
-      path(c, "M-69 0Q-10-91 69 0Q57 11 43 1Q27 15 0 1Q-23 14-41 0Q-52 12-69 0", "#ff6e56");
-      path(c, "M-41 0Q-29-31-1-41Q-19-19-13 6Q-30 10-41 0M12 6Q17-14-1-41Q30-27 43 1Q28 11 12 6", "#fff5dd");
-    }, .23);
-  });
 }
 
 // Paint once per visit. Panning, zoom and the animals never rerasterise the trees.
@@ -359,5 +355,6 @@ export function paintIsland(canvas: HTMLCanvasElement) {
       bloom(c, dx, dy, random() * 4 + 4, ["#ff8681", "#ffcd35", "#fff9e5"][i % 3]);
     }
   }
-  beach(c);
+  c.resetTransform();
+  return waterTest(c);
 }

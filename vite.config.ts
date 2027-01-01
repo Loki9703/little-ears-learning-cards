@@ -54,8 +54,13 @@ export default defineConfig(async () => {
               codeSplitting: {
                 includeDependenciesRecursively: false,
                 groups: [
-                  { name: "play-art", test: /\/app\/play\/(?:PicnicArt|Scenery)\.tsx$/ },
-                  { name: "island-art", test: /\/app\/(?:island\/scenery|zoo\/paint)\.ts$/ },
+                  { name: "play-art", test: /\/app\/play\/(?:(?:PicnicArt|Scenery)\.tsx|prompts\.json)$/ },
+                  { name: "island-art", test: /\/app\/(?:island\/(?:scenery|GiftArt|KiteArt|RelayArt|touchAudio)|zoo\/paint)\.tsx?$/ },
+                  { name: "island-motion", test: /\/app\/island\/(?:lights|night|nightPaint|railway|relay|post|world|places|wonders)\.ts$/ },
+                  { name: "scene-motion", test: /\/app\/(?:dinosaurMotion|valley\/(?:motion|footfalls)|zoo\/(?:playPose|sheep))\.ts$/ },
+                  // These illustrations and pose helpers form a leaf chunk.
+                  // Keep it independent of the page's initialization order.
+                  { name: "animal-art", test: /\/app\/(?:animalMotion|petGait|CatIllustration|DogIllustration|animals\/[^/]+|zoo\/framing)\.tsx?$/ },
                 ],
               },
             },

@@ -148,9 +148,10 @@ test("keeps the dinosaur collection complete, animated, and story-ready", async 
   for (const audio of nameAudio) {
     assert.match(page, new RegExp(`/audio/dinosaurs/names/${audio.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   }
-  assert.match(page, /little-ears-lesson-audio/);
+  assert.match(page, /const saved = loadAudioPreferences\(window\)/);
   assert.match(page, /const \[lessonOn, setLessonOn\] = useState\(false\)/);
-  assert.match(page, /getItem\(LESSON_PREFERENCE_KEY\) === "on"/);
+  assert.match(page, /setLessonOn\(saved\.lessonOn\)/);
+  assert.match(page, /localStorage\.setItem\(LESSON_PREFERENCE_KEY, nextLessonOn \? "on" : "off"\)/);
   const controls = await readFile(new URL("../app/valley/ExplorerControls.tsx", import.meta.url), "utf8");
   assert.match(controls, /打开小知识讲解/);
   assert.match(page, /if \(lessonOn\)/);

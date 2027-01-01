@@ -6,7 +6,7 @@ import { createServer } from "vite";
 
 const vite = await createServer({
   configFile: false, appType: "custom", esbuild: { jsx: "automatic" },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
@@ -16,6 +16,11 @@ const { default: AnimalMap } = await vite.ssrLoadModule("/app/island/AnimalMap.t
 const { islandCamera } = await vite.ssrLoadModule("/app/island/camera.ts");
 const { island, pads, pond, riverHalfWidth, riverX } = await vite.ssrLoadModule("/app/island/scenery.ts");
 const { riverWindow } = await vite.ssrLoadModule("/app/island/river.ts");
+const { regions, places, regionCamera, regionAt, toys, toyIds, hitToy, bridgeTo, narration } =
+  await vite.ssrLoadModule("/app/island/places.ts");
+const { scripts, storyFoot, storyStep, storyCaption, startStory, linked, surprises, bedtime } =
+  await vite.ssrLoadModule("/app/island/stories.ts");
+const { default: prompts } = await vite.ssrLoadModule("/app/play/prompts.json");
 const {
   homes, initialPosition, locate, planRoam, islandStep, overview, startCamera, animalCamera, constrain, moveCamera, toWorld,
 } = await vite.ssrLoadModule("/app/island/world.ts");
@@ -28,7 +33,10 @@ test("one continuous map contains one illustrated, named button for each animal"
   assert.deepEqual(Object.keys(homes).sort(), [...slugs].sort());
   const html = renderToStaticMarkup(createElement(AnimalMap, { items, speakerOn: true, player: { current: null } }));
   assert.deepEqual(Array.from(html.matchAll(/data-resident="([^"]+)"/g), m => m[1]), slugs);
-  assert.equal(html.match(/class="flat-illustration/g).length, items.length);
+  const world = html.slice(html.indexOf('class="island-world"'), html.indexOf('class="island-river"'));
+  assert.equal(world.match(/class="flat-illustration/g).length, items.length);
+  assert.equal(html.match(/class="island-portrait"/g).length, 1, "a separate illustrated destination in the header");
+  assert.deepEqual(Array.from(html.matchAll(/data-toy="([^"]+)"/g), m => m[1]), toyIds);
   const fish = html.indexOf('data-resident="fish"');
   assert.ok(html.indexOf("<canvas") >= 0 && html.indexOf("<canvas") < fish);
   assert.ok(html.indexOf('class="island-river"') > fish, "water is painted in front of the fish");
@@ -36,6 +44,92 @@ test("one continuous map contains one illustrated, named button for each animal"
     assert.ok(html.includes('aria-label="' + name + "，" + homes[animalProfiles[name].slug].area + '"'));
   }
   for (const cue of ["返回动物园", "放大地图", "缩小地图", "找动物", "家长菜单", "暂停探索"]) assert.ok(html.includes(cue));
+});
+
+test("the five destinations form a single tap-only circuit; both bridges work from either bank", () => {
+  let region = "pond";
+  const seen = new Set();
+  for (let i = 0; i < regions.length; i++) {
+    seen.add(region);
+    region = places[region].next;
+  }
+  assert.equal(region, "pond");
+  assert.equal(seen.size, 5);
+  assert.equal(bridgeTo("bridge", places.pond), "plain");
+  assert.equal(bridgeTo("bridge", places.plain), "pond");
+  assert.equal(bridgeTo("crossing", places.pond), "woods");
+  assert.equal(bridgeTo("crossing", places.woods), "pond");
+  assert.deepEqual(regions.flatMap(id => places[id].activities).sort(), [...toyIds].sort());
+  for (const id of toyIds) {
+    assert.ok(prompts[toys[id].cue], id);
+    if (id !== "bridge" && id !== "crossing") assert.ok(prompts[narration[id]], id);
+    assert.equal(hitToy(toys[id], .33, 26), id);
+  }
+});
+
+test("the named area survives rotation and leaves the main story targets between the controls", () => {
+  for (const [width, height] of screens) {
+    const screen = { width, height };
+    for (const region of regions) {
+      assert.equal(regionAt(regionCamera(screen, region)), region, width + " " + region);
+      for (const id of places[region].activities) {
+        if (!narration[id]) continue;
+        const camera = regionCamera(screen, region, id);
+        assert.ok(camera.scale > overview(screen));
+        const x = width / 2 + (toys[id].x - camera.x) * camera.scale;
+        const y = height / 2 + (toys[id].y - camera.y) * camera.scale;
+        assert.ok(x > 24 && x < width - 24 && y > 80 && y < height - 86, id + " " + width);
+      }
+    }
+  }
+});
+
+test("all story roles have a visible still pose, bounded motion and an exact return from flight", () => {
+  for (const id of [...Object.values(linked), ...Object.values(surprises).flat()]) assert.ok(scripts[id]);
+  assert.deepEqual(new Set(Object.values(scripts).flatMap(s => s.roles.map(r => r.slug))), new Set(slugs));
+  for (const [id, script] of Object.entries(scripts)) {
+    const scene = startStory(id, false, initialPosition);
+    const still = startStory(id, false, initialPosition, true);
+    assert.ok(still.elapsed > 0 && still.elapsed < script.duration && storyCaption(still), id);
+    for (const { slug } of script.roles) {
+      assert.ok(slugs.includes(slug));
+      const end = locate(slug, initialPosition(slug));
+      for (let i = 0; i <= 100; i++) {
+        scene.elapsed = script.duration * (i / 100);
+        const step = storyStep(scene, slug);
+        const { x, y } = storyFoot(scene, slug, step.point);
+        assert.ok(x > 0 && x < island.width && y > 0 && y < island.height, id + " " + slug);
+        assert.ok(step.action >= 0 && step.action <= 1);
+        if (i === 100 && ["bee", "butterfly", "bird"].includes(slug)) {
+          assert.ok(Math.hypot(x - end.x, y - end.y) < 1e-6, id + " " + slug);
+        }
+      }
+    }
+  }
+});
+
+test("lotus ripples reach the frog after the duck moves and either pad can be the starting point", () => {
+  for (const x of [0, 1, .33, .86]) {
+    const story = startStory("lotus", false, slug => slug === "frog" ? { ...initialPosition(slug), x } : initialPosition(slug));
+    story.elapsed = 1.24;
+    assert.ok(storyStep(story, "duck").point.x > .9);
+    assert.equal(storyStep(story, "frog").point.x, Math.round(x));
+    story.elapsed = 1.9;
+    assert.ok(storyStep(story, "frog").walking > .99);
+    story.elapsed = 2.6;
+    assert.deepEqual(locate("frog", storyStep(story, "frog").point), pads[1 - Math.round(x)]);
+  }
+});
+
+test("bedtime walks end inside their own habitats and leave the pond active", () => {
+  assert.ok(Object.keys(bedtime).length >= 10);
+  for (const [slug, bed] of Object.entries(bedtime)) {
+    const trip = planRoam(slug, initialPosition(slug), bed);
+    const point = islandStep(slug, trip, trip.duration).point;
+    const stop = locate(slug, point);
+    assert.ok(Math.hypot(stop.x - bed.x, stop.y - bed.y) < 1e-6, slug);
+  }
+  for (const slug of ["fish", "duck", "goose", "frog"]) assert.ok(!(slug in bedtime));
 });
 
 test("automatic walks and invitations stop in the same habitat even when tapping far away", () => {

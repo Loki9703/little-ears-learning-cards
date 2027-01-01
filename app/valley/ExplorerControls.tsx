@@ -45,6 +45,7 @@ type ControlsProps = Omit<ExplorerProps, "player" | "onPlay"> & {
   species: "动物" | "恐龙" | "车辆" | "水果";
   title: string;
   navigation?: ReactNode;
+  catalogPage?: { tabs: ReactNode; entries?: ReactNode; footer?: ReactNode };
   thumbnail: (name: string) => ReactNode;
   panel: Panel;
   setPanel: (panel: Panel) => void;
@@ -85,7 +86,9 @@ export default function ExplorerControls(props: ControlsProps) {
     const handleKey = (event: KeyboardEvent) => {
       if (
         panel || event.defaultPrevented ||
-        (event.target instanceof Element && event.target.closest("dialog")) ||
+        // WebKit can send the next key to the closed dialog while focus
+        // returns to its opener. Only an open dialog owns that key.
+        (event.target instanceof Element && event.target.closest("dialog[open]")) ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey
@@ -222,7 +225,7 @@ export default function ExplorerControls(props: ControlsProps) {
             {autoText}
           </button>
         </div>
-        {baby && children && (
+        {(baby || "footer" in props) && children && (
           <div
             className="family-actions"
             onClickCapture={(event) => {
@@ -283,7 +286,7 @@ export default function ExplorerControls(props: ControlsProps) {
 
       <dialog className="valley-catalog" aria-label={species + "图鉴"} ref={catalog} onCancel={() => setPanel(null)}>
         <div className="valley-title">
-          <strong>{species}图鉴</strong>
+          {props.catalogPage?.tabs ?? <strong>{species}图鉴</strong>}
           {species !== "恐龙" && (
             <a href="/credits" target="_blank" rel="noreferrer">
               内容来源与许可说明
@@ -293,7 +296,7 @@ export default function ExplorerControls(props: ControlsProps) {
             <Icon name="close" />
           </button>
         </div>
-        {panel === "catalog" && (
+        {panel === "catalog" && (props.catalogPage?.entries ?? (
           <div className="valley-choices">
             {items.map((entry, n) => (
               <button
@@ -310,7 +313,8 @@ export default function ExplorerControls(props: ControlsProps) {
               </button>
             ))}
           </div>
-        )}
+        ))}
+        {panel === "catalog" && props.catalogPage?.footer}
       </dialog>
     </>
   );

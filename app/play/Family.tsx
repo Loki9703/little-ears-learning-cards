@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  startTransition,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -52,8 +53,8 @@ export function Family({
   const [playing, setPlaying] = useState(false);
   const guide = useRef<() => void>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setSettings(loadPreferences()), 0);
-    return () => clearTimeout(timer);
+    const saved = loadPreferences();
+    startTransition(() => setSettings(saved));
   }, []);
   function update(changes: Partial<Settings>) {
     const next = { ...settings, ...changes };
@@ -130,9 +131,12 @@ function Guide({
     let holding = false;
     let voice: HTMLAudioElement | undefined;
     let lastPrompt = "";
+    let pointAt = 0;
     const hide = () => {
       voice?.pause();
       node.hidden = true;
+      pointAt = 0;
+      root.querySelector("[data-pointing]")?.removeAttribute("data-pointing");
       hintAt.current = performance.now() + 4500;
     };
     const press = () => {
@@ -165,8 +169,9 @@ function Guide({
       }
       // Let the child hear the question and the actual call before pointing
       // to the answer. A muted or failed clip already shows a visual clue.
+      const island = main?.classList.contains("animal-map");
       const narrating = main?.querySelector("audio")?.paused === false;
-      if (narrating && target.closest(".compare") && !target.classList.contains("lit")) {
+      if (narrating && (island || (target.closest(".compare") && !target.classList.contains("lit")))) {
         node.hidden = true;
         hintAt.current = performance.now() + 1800;
         return;
@@ -178,9 +183,15 @@ function Guide({
       }
       node.style.left = Math.max(0, Math.min(innerWidth - 48, left + width * 0.5)) + "px";
       node.style.top = Math.min(innerHeight - 48, top + height * 0.5) + "px";
-      node.hidden = false;
+      const placeCue = island ? (target.getAttribute("data-cue") as Cue | null) : null;
+      node.hidden = performance.now() < pointAt;
+      if (island && !node.hidden && !target.hasAttribute("data-pointing")) {
+        root.querySelector("[data-pointing]")?.removeAttribute("data-pointing");
+        target.setAttribute("data-pointing", "");
+      }
       if (
         !main ||
+        main.dataset.post || main.dataset.train || main.dataset.hunt || main.dataset.relay || main.dataset.glow ||
         !speak ||
         (!interacted && !navigator.userActivation?.hasBeenActive) ||
         player.current?.paused === false ||
@@ -190,7 +201,7 @@ function Guide({
       )
         return;
       const phase = main.querySelector<HTMLElement>(".orchard-field")?.dataset.phase;
-      const cue: Cue = phase
+      const cue: Cue = placeCue ?? (phase
         ? phase === "whole"
           ? "prepare"
           : phase === "ready"
@@ -200,15 +211,21 @@ function Guide({
           ? "town"
           : target.classList.contains("zoo-guide")
             ? "toy"
-            : "hello";
+            : "hello");
       const id =
         main.getAttribute("aria-label") +
         ":" +
         main.querySelector(".valley-word strong")?.textContent +
         ":" +
-        (phase ?? "");
+        (phase ?? "") + (island ? ":" + cue : "");
       if (id === lastPrompt) return;
+      if (island && performance.now() < pointAt + 12500 && pointAt) return;
       lastPrompt = id;
+      if (island) {
+        pointAt = performance.now() + 2100;
+        node.hidden = true;
+        target.removeAttribute("data-pointing");
+      }
       voice ??= new Audio();
       voice.volume = 0.74;
       voice.src = "/audio/play/" + cue + ".wav";
@@ -218,15 +235,18 @@ function Guide({
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
     window.addEventListener("keydown", hide);
+    window.addEventListener("wheel", hide, { passive: true });
     document.addEventListener("visibilitychange", release);
     return () => {
       clearInterval(poll);
       voice?.pause();
+      root.querySelector("[data-pointing]")?.removeAttribute("data-pointing");
       document.removeEventListener("visibilitychange", release);
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
       window.removeEventListener("keydown", hide);
+      window.removeEventListener("wheel", hide);
     };
   }, [speak, playing, player]);
   return (

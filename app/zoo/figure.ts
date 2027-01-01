@@ -30,7 +30,7 @@ export function bindZooFigure(svg: SVGSVGElement, slug: AnimalSlug) {
   let previous: Footfalls | undefined, settling: Footfalls | undefined, changed = 0;
   return {
     bounds: zooBounds(slug),
-    draw(time: number, step: Step | null, point: Position, audioTime?: number) {
+    draw(time: number, step: Step | null, point: Position, audioTime?: number, asleep = false) {
       const dt = clamp(time - last, 0, .1);
       const target = point.direction === 1 ? 1 : 0;
       // Look into the turn before the paws change sides.
@@ -46,6 +46,12 @@ export function bindZooFigure(svg: SVGSVGElement, slug: AnimalSlug) {
       } else settling = undefined;
       previous = step?.footfalls;
       const pose = zooPose(slug, time, step, turn * turn * (3 - 2 * turn), audioTime);
+      if (asleep) {
+        pose.blink = 1;
+        pose.headLift -= .046 + Math.sin(time * 1.9) * .008;
+        pose.crouch = .48;
+        pose.tail *= .15;
+      }
       // The trip already sampled all four paws, including the final rest pose.
       render(pose, 0, 0, 0, restingStride.cycle);
       last = time;

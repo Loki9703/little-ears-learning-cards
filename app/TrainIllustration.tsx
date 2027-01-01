@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import { useHydrated } from "./useHydrated";
 import { createPortal } from "react-dom";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
@@ -34,8 +35,7 @@ export default function TrainIllustration({ fallbackSrc, isActive, playKey }: {
   const layerRef = useRef<HTMLSpanElement>(null);
   const trainRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLElement>(null);
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
+  const host = useHydrated() ? document.body : null;
 
   useGSAP(() => {
     const home = homeRef.current;

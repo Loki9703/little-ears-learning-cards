@@ -9,7 +9,7 @@ type Motion = (p: PetPose, pivot: number) => string;
 const headRise = (p: PetPose) => p.headLift * 160 + p.breath * 80;
 
 // As the trunk curls up its base stays below the eyes.
-export function trunkDrop(p: PetPose) {
+export function trunkDrop(p: Pick<PetPose, "accent">) {
   return Math.max(0, -p.accent) * 7;
 }
 

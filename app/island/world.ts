@@ -42,9 +42,16 @@ export type Point = { x: number; y: number };
 export type Screen = { width: number; height: number };
 export type Camera = Point & { scale: number };
 
+// Tall phones have space above and below the coast. Elsewhere keep the
+// five large destination buttons in two gutters, clear of animal hit areas.
+export function verticalAtlas({ width, height }: Screen) {
+  return height >= width * island.height / island.width + 276;
+}
+
 export function overview({ width, height }: Screen) {
-  // On short landscape screens leave room above and below the animal paths.
-  return Math.min(width / island.width, height / island.height, Math.max(1, height - 128) / 980);
+  const gutter = verticalAtlas({ width, height }) ? 0 : width < 720 ? 68 : 90;
+  return Math.min(Math.max(1, width - 2 * gutter) / island.width, height / island.height,
+    Math.max(1, height - 128) / 980);
 }
 
 export function detail(screen: Screen) {
@@ -60,7 +67,10 @@ export function zoomLimit(screen: Screen, scale: number) {
 export function constrain(screen: Screen, target: Camera): Camera {
   const scale = zoomLimit(screen, target.scale);
   const edge = (center: number, pixels: number, extent: number) => {
-    const half = Math.min(extent / 2, pixels / (2 * scale));
+    // A tall viewport can see both coasts. Let the extra sea move with the
+    // camera so the farm and the flower garden still have distinct centres.
+    const travel = clamp((scale / overview(screen) - 1) / .48);
+    const half = Math.min(extent / 2 - (extent / 2 - 350) * travel, pixels / (2 * scale));
     return clamp(center, half, extent - half);
   };
   return {
@@ -72,14 +82,16 @@ export function constrain(screen: Screen, target: Camera): Camera {
 
 export function startCamera(screen: Screen) {
   const fit = overview(screen);
-  return fit >= .46 ? constrain(screen, { ...pond, scale: fit }) : pondCamera(screen);
+  return fit >= .42 ? constrain(screen, { ...pond, scale: fit }) : pondCamera(screen);
 }
 
 export function pondCamera(screen: Screen) {
-  // Leave the space between the title and footer for the goose's head
-  // at the far bank and the frog's feet at the near bank.
-  const scale = Math.min(detail(screen), Math.max(.42, (screen.height - 148) / 400));
-  return constrain(screen, { ...pond, y: screen.height <= 480 ? 620 : pond.y, scale });
+  // The lantern and chest sit on the far bank. Keep the road and both
+  // landing pads between the toolbars, preserving the tall phone close-up.
+  const margin = screen.height <= 480 ? 148 : 176;
+  const scale = Math.min(detail(screen), Math.max(.36, (screen.height - margin) / 464));
+  const y = Math.min(pond.y, 358 + (screen.height - margin) / (2 * scale));
+  return constrain(screen, { ...pond, y, scale });
 }
 
 export function animalCamera(screen: Screen, slug: AnimalSlug, center: Point) {

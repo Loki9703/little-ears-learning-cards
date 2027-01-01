@@ -31,13 +31,75 @@
     radial-gradient(ellipse at 50% 40%, #6ce6e6 10%, #48c6e1 78%, #3db4d4);
 }
 .animal-map .island-field[data-dragging] { cursor: grabbing; }
-.island-world, .island-world > canvas {
+.animal-map .island-field[data-painting] { cursor: crosshair; }
+.island-hold {
+  position: absolute;
+  pointer-events: none;
+  width: 72px;
+  height: 72px;
+  translate: -50% -50%;
+  rotate: -90deg;
+  z-index: 1;
+}
+.island-hold[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .island-hold { animation: island-press .34s .12s both; }
+  .island-hold circle:last-child { animation: island-circle .34s .12s linear both; }
+  [data-painting] .island-hold { animation: island-release .3s ease-out forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .island-field:not([data-painting]) .island-hold { display: none; }
+}
+@keyframes island-press { 0% { opacity: 0; } 30%,100% { opacity: 1; } }
+@keyframes island-circle { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes island-release { to { scale: 1.25; opacity: 0; } }
+.animal-map .island-field { -webkit-touch-callout: none; }
+.island-family-tip {
+  color: var(--valley-secondary);
+  line-height: 1.5;
+  font-size: 14px;
+  padding: 4px;
+}
+.island-world, .island-world > canvas, .island-rainbow {
   position: absolute;
   left: 0;
   top: 0;
   transform-origin: 0 0;
 }
 .island-world { will-change: transform; }
+.island-rainbow { opacity: 0; pointer-events: none; }
+.island-effects {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.animal-map .island-field button.island-toy {
+  position: absolute;
+  padding: 0;
+  border-radius: 40%;
+  box-shadow: none;
+  background: none;
+  touch-action: none;
+}
+.island-toy[data-guide]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -8%;
+  right: -6%;
+  width: 36px;
+  height: 42px;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 36 42' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23ffce36' stroke='%23fffbe7' stroke-width='3' stroke-linejoin='round' d='M14 3Q16 16 26 18Q16 20 14 33Q12 20 2 18Q12 16 14 3ZM28 22Q29 29 34 31Q29 32 28 40Q27 32 21 31Q27 29 28 22Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.island-world button[data-pointing] {
+  outline: 5px dashed #fff5a4;
+  outline-offset: 5px;
+  filter: drop-shadow(0 0 10px #ffd74c);
+}
+.island-places button[data-pointing] { outline: 4px solid #ffe869; }
+.little-ears:has(.animal-map[data-frozen="true"]) .weather b { animation-play-state: paused; }
 .island-world > canvas {
   width: 100%;
   height: 100%;
@@ -56,6 +118,7 @@
   touch-action: none;
 }
 .island-field[data-dragging] .island-animal { pointer-events: none; }
+.island-animal:not([data-shown]) .island-art { display: none; }
 .island-animal:not([data-resident="fish"])::before {
   content: "";
   position: absolute;
@@ -97,6 +160,7 @@
 .island-animal[data-resident="fish"] [data-joint="splash"] { display: none; }
 .island-animal:is([data-resident="duck"], [data-resident="goose"]) :is([data-joint="front"], [data-joint="back"]),
 .island-animal[data-resident="bird"] [data-joint="paw"] { display: none; }
+.island-field[data-story="bud"] [data-resident="elephant"] [data-joint="splash"] { display: none; }
 .island-animal[data-current] .island-art::after {
   content: "";
   position: absolute;
@@ -146,10 +210,9 @@
   gap: 6px;
 }
 .animal-map .family-header .island-zoom {
-  position: fixed;
-  right: max(var(--valley-gap), env(safe-area-inset-right));
-  bottom: max(102px, calc(90px + env(safe-area-inset-bottom)));
-  flex-direction: column;
+  position: relative;
+  justify-self: end;
+  flex-direction: row;
   gap: 0;
   padding: 3px;
   pointer-events: auto;
@@ -161,21 +224,22 @@
 }
 .island-zoom::before {
   content: "";
-  height: 2px;
-  width: 56%;
+  width: 2px;
+  height: 56%;
   background: var(--valley-tint);
   position: absolute;
 }
 .island-zoom button:disabled { opacity: .36; cursor: default; }
+/* Keep all five actions in the same places while switching views. */
 .animal-map .island-footer {
   position: absolute;
   bottom: max(clamp(12px, 3vh, 26px), env(safe-area-inset-bottom));
   left: max(var(--valley-gap), env(safe-area-inset-left));
   right: max(var(--valley-gap), env(safe-area-inset-right));
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto auto auto 1fr;
   align-items: center;
-  gap: 6px;
+  column-gap: clamp(7px, 1.5vw, 20px);
   pointer-events: none;
 }
 .animal-map .island-footer button {
@@ -190,15 +254,94 @@
   background: var(--valley-gold);
   box-shadow: 0 3px 0 #d6912c, 0 5px 12px #44563824;
 }
-.animal-map .island-word {
-  min-width: 210px;
+.animal-map .island-footer .island-word {
+  width: clamp(202px, 23vw, 238px);
   border-radius: 52px;
   gap: 12px;
-  padding: 7px 12px 7px 20px;
+  padding: 7px 9px 7px 16px;
 }
-.island-tip { font-size: 17px; padding: 13px 21px; }
 .island-word .valley-word strong { font-size: 25px; }
 .island-word .valley-word small { font-size: 13px; }
+.animal-map .island-footer button.island-play {
+  min-width: 178px;
+  border-radius: 32px;
+  flex-direction: row;
+  padding: 0 clamp(10px, 3vw, 20px);
+}
+.island-play svg { width: 35px; height: 35px; flex: none; }
+.island-play span { white-space: normal; text-wrap: balance; line-height: 1.15; }
+.animal-map .island-footer .island-post {
+  background: #ffede0;
+  color: #8f3429;
+  box-shadow: 0 3px 0 #e6a16d, 0 6px 14px #47442138;
+}
+.island-post .post-art { width: 40px; height: 40px; }
+
+.animal-map .island-footer .island-train {
+  color: #16526b;
+  background: #dcf9ff;
+  box-shadow: 0 3px #5bafb5, 0 6px 12px #17445433;
+}
+.rail-engine { width: 46px; }
+.animal-map .island-footer button:is(.island-post,.island-train) { padding-inline: 9px 17px; }
+.island-footer .valley-word { min-width: 0; }
+.island-word .valley-word small {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 835px), (max-height: 480px) {
+  .animal-map .island-footer {
+    grid-template-columns: auto auto minmax(0,1fr) auto auto;
+    gap: clamp(4px, 1.3vw, 8px);
+  }
+  .animal-map .island-footer button:is(.island-post,.island-train,.island-fit,.island-find) {
+    width: clamp(48px, 15vw, 70px);
+    min-height: 60px;
+    padding: 3px 0;
+    border-radius: 21px;
+    font-size: clamp(12px, 3.5vw, 14px);
+    line-height: 1.22;
+    gap: 2px;
+    flex-direction: column;
+  }
+  .animal-map .island-footer button:is(.island-fit,.island-find) { gap: 5px; }
+  .island-post .post-art { width: 32px; height: 32px; }
+  .island-train .rail-engine { width: 37px; }
+  .animal-map .island-footer button.island-word, .animal-map .island-footer button.island-play {
+    min-width: 0;
+    justify-self: center;
+    min-height: 60px;
+    width: min(100%, 225px);
+    gap: 5px;
+    padding-inline: 6px;
+    border-radius: 24px;
+  }
+  .animal-map .island-footer button.island-play { font-size: clamp(14px, 3.8vw, 16px); }
+  .island-word .valley-play { width: 30px; height: 30px; flex: none; }
+  .island-word .valley-word strong { font-size: 20px; }
+  .island-word .valley-word small { font-size: 11px; letter-spacing: 0; }
+  .island-play svg { width: 32px; height: 32px; }
+}
+@media (max-width: 469px) {
+  .animal-map .island-footer button.island-play { flex-direction: column; gap: 2px; padding: 3px 0; }
+  .animal-map .island-footer button.island-play span { font-size: clamp(12px, 3.45vw, 14px); }
+  .animal-map .island-footer button.island-word { padding: 3px; }
+  .island-play svg { width: 33px; height: 33px; }
+  .island-word .valley-word strong { font-size: 18px; }
+  .island-word .valley-play { display: none; }
+}
+@media (max-width: 359px) {
+  .island-word .valley-word small { font-size: 10px; }
+  .island-word .valley-word strong { font-size: 17px; }
+}
+@media (min-width: 836px) and (max-width: 980px) and (min-height: 481px) {
+  .animal-map .island-footer button { padding-inline: 12px; }
+}
+@media (max-height: 480px) {
+  .animal-map .island-footer { bottom: max(7px, env(safe-area-inset-bottom)); }
+}
+
 .island-field::after {
   content: "";
   pointer-events: none;
@@ -222,52 +365,125 @@
     padding: 0;
   }
   .island-back span { display: none; }
-  .animal-map .island-footer button:not(.island-word) {
-    flex-direction: column;
-    width: 64px;
-    min-height: 60px;
-    padding: 0;
-    gap: 3px;
-    font-size: 13px;
-    border-radius: 23px;
-  }
-  .animal-map .island-footer button.island-word {
-    padding: 7px 9px 7px 12px;
-    min-width: min(172px, 45vw);
-    gap: 4px;
-  }
-  .island-word .valley-word strong { font-size: 21px; }
-  .island-word .valley-word small { font-size: 11px; letter-spacing: 0; }
-  .island-tip { font-size: clamp(12px, 3.8vw, 15px); padding: 12px; }
 }
-@media (max-width: 359px) {
-  .animal-map .island-footer button:not(.island-word) { width: 57px; }
-  .island-footer .valley-play { width: 29px; height: 29px; }
-  .island-word .valley-word small { font-size: 10px; }
+.little-ears .dino-valley.animal-map .valley-header.family-header {
+  grid-template-columns: 1fr auto 1fr auto;
 }
-/* On compact screens the right edge of the island needs to stay tappable. */
-@media (max-width: 980px) and (max-height: 780px), (max-height: 480px) {
+.animal-map .family-header .island-route { justify-content: center; }
+.animal-map .island-route button.island-next {
+  width: auto;
+  background: var(--valley-gold);
+  color: #593717;
+  box-shadow: 0 3px 0 #d6912c, 0 6px 12px #16566930;
+  min-height: 48px;
+  gap: 5px;
+  padding: 3px 10px;
+  font-size: 17px;
+  font-weight: 850;
+}
+.island-next small { display: none; }
+.island-next > svg { width: 17px; }
+.island-portrait { display: block; width: 40px; flex: none; }
+.island-portrait svg { width: 100%; height: auto; overflow: visible; display: block; }
+.island-places {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --atlas-top: calc((50% - var(--island-half)) * .63);
+}
+.animal-map .island-places button {
+  position: absolute;
+  translate: -50% -50%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 5px 9px;
+  font-size: clamp(14px, 3.9vw, 18px);
+  font-weight: 850;
+  line-height: 1.2;
+  border-radius: 22px;
+  width: clamp(74px, 23vw, 112px);
+  box-shadow: 0 4px var(--valley-tint), 0 6px 15px #17587733;
+}
+.island-places [aria-current="location"] { outline: 4px solid var(--valley-gold); outline-offset: 3px; }
+.island-places .island-portrait { width: clamp(41px, 15vw, 73px); }
+.island-places [data-region="farm"] { left: 18%; top: var(--atlas-top); }
+.island-places [data-region="pond"] { left: 50%; top: var(--atlas-top); }
+.island-places [data-region="woods"] { left: 82%; top: var(--atlas-top); }
+.island-places [data-region="garden"] { left: 25%; top: calc(100% - var(--atlas-top)); }
+.island-places [data-region="plain"] { left: 75%; top: calc(100% - var(--atlas-top)); }
+[data-atlas="sides"] .island-places {
+  --rail: max(48px, (50% - var(--island-half) * 1.625) * .52);
+}
+.animal-map[data-atlas="sides"] .island-places button {
+  width: 76px;
+  font-size: 15px;
+  left: var(--rail);
+}
+[data-atlas="sides"] .island-portrait { width: 43px; }
+[data-atlas="sides"] .island-next .island-portrait { width: 39px; }
+[data-atlas="sides"] [data-region="farm"] { top: 24%; }
+[data-atlas="sides"] [data-region="pond"] { top: 50%; }
+[data-atlas="sides"] [data-region="garden"] { top: 76%; }
+.animal-map[data-atlas="sides"] .island-places :is([data-region="woods"],[data-region="plain"]) {
+  left: calc(100% - var(--rail));
+  top: 32%;
+}
+.animal-map[data-atlas="sides"] .island-places [data-region="plain"] { top: 68%; }
+@media (max-height: 590px) {
+  .animal-map[data-atlas="vertical"] .island-places { --atlas-top: calc(25% - var(--island-half) * .5 + 34px); }
+  [data-atlas="vertical"] .island-places :is([data-region="garden"], [data-region="plain"]) {
+    top: calc(100% - var(--atlas-top) - 10px);
+  }
+  .animal-map[data-atlas="vertical"] .island-places button { padding: 4px; border-radius: 16px; }
+  .island-places .island-portrait { width: 34px; }
+}
+@media (max-width: 719px), (max-height: 520px) {
+  .animal-map[data-atlas="sides"] .island-places { --rail: max(34px, (50% - var(--island-half) * 1.625) * .52); }
+  .animal-map[data-atlas="sides"] .island-places button {
+    width: 55px; padding: 4px 2px; border-radius: 16px; font-size: 12px; gap: 0;
+  }
+  [data-atlas="sides"] .island-places .island-portrait { width: clamp(26px, 7.5vh, 36px); }
+  [data-atlas="sides"] [data-region="farm"] { top: max(26%, 91px); }
+  [data-atlas="sides"] [data-region="garden"] { top: min(71%, calc(100% - 105px)); }
+}
+@media (max-width: 680px) {
   .little-ears .dino-valley.animal-map .valley-header.family-header {
     grid-template-columns: auto 1fr auto auto;
+    gap: clamp(3px, 1.35vw, 8px);
   }
-  .animal-map .family-header .island-zoom {
-    position: relative;
-    inset: auto;
-    flex-direction: row;
-    justify-self: center;
-  }
-  .island-zoom::before { width: 2px; height: 56%; }
-}
-@media (max-width: 545px) and (max-height: 780px) {
-  .little-ears .dino-valley.animal-map .valley-header.family-header {
-    grid-template-columns: auto 1fr auto;
-  }
-  .animal-map .family-header h1 {
+  .animal-map .family-header .island-route h1, .animal-map[data-full="true"] .family-header h1 svg {
     position: absolute;
     width: 1px;
     height: 1px;
     padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .animal-map .island-route button.island-next { padding: 2px 7px; gap: 2px; font-size: 14px; line-height: 1.12; }
+  .animal-map .island-route .island-next .island-portrait { width: 33px; }
+  .island-next small { display: block; font-size: 11px; margin-bottom: 2px; color: #77531a; }
+  .island-next > svg { width: 14px; }
+  .animal-map .family-header h1 { padding: 12px 11px; font-size: clamp(14px, 4.6vw, 17px); }
+}
+@media (max-width: 359px) {
+  .animal-map .island-route button.island-next { font-size: 13px; padding: 2px 5px; }
+  .animal-map .island-route .island-next .island-portrait { width: 28px; }
+}
+
+/* Connect each large portrait to its side of the island without drawing
+   lines through the animals or intercepting taps on the beach. */
+@media (min-height: 660px) {
+  [data-atlas="vertical"] .island-places button::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 11px);
+    height: clamp(12px, 4.2vh, 54px);
+    border-left: 4px dotted #147d8299;
+  }
+  [data-atlas="vertical"] .island-places :is([data-region="garden"], [data-region="plain"])::before {
+    top: auto;
+    bottom: calc(100% + 11px);
   }
 }

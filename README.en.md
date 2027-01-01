@@ -37,9 +37,45 @@ In baby mode, tap a fruit to pick it, tap it on the board for each preparation s
 
 Tap 大地图 at the top left of the zoo to explore one island with all 21 animals. The duck and goose share a lily pond, the frog jumps between two lily pads, and the fish follows the river. Cross the wooden bridges to find the panda in the bamboo grove and the elephant and lion on the savanna.
 
-- Drag to pan. Pinch, scroll or use the zoom buttons. Tap 全图 for the whole island or 近看 for a closer look. A keyboard also works with the arrow keys, plus, minus and Home.
-- Tap an animal to see it respond and hear its name and sound. In a close view, tap nearby ground or water to invite it to move within its habitat. Tap 找动物 to jump to an animal from the catalog or tap its name at the bottom to listen again.
-- Use the parent menu to pause roaming, change audio settings or choose lighting and weather. The back arrow or Escape returns to the original animal card.
+To bookmark the island, append `#island` to the home URL. The back button at the top left returns to the zoo.
+
+- Tap the animal portrait at the top to travel from the pond to the savanna, bamboo grove, farm and flower garden, then back to the pond. Tap 全图 to choose any of the five stops. Both bridges work in either direction.
+- Drag to pan. Pinch, scroll or use the zoom buttons. Tap 近看 for a closer look. A keyboard also works with the arrow keys, plus, minus and Home.
+- Tap a lotus to bring the duck and frog over, a flower bud to let the elephant water it, or the apple tree to pick an apple for the rabbit. The illustrated button at the bottom cycles through local stories. In baby mode a hand points out what to try after a short pause. You can turn off spoken hints separately.
+- Tap the waterfall to launch a paper boat. Pop bubbles on the way under two bridges, or drag the map to take over the camera. Tap the sailboats for leaping dolphins and the beach umbrella for a little crab. Try tapping them again while they move.
+- Tap an animal to see it respond and hear its name and sound. Tap its name at the bottom to listen again. In a close view, tap nearby ground or water to invite it over and bring the activity button back. Open 找一找 and select 找动物 to jump to an animal.
+- Open 找一找 and choose 找玩法 to launch any of the 20 illustrated activities. A star marks each one you play in this browser. The tab shows your total. Scenes the animals start on their own leave no mark. Choose 戳泡泡 and tap bubbles one by one or swipe across the whole row starting on the first bubble. Use the big button for help. After three pops you can blow another set.
+- Choose 画一画 to follow the demo and draw immediately. Tap 画好了 to return to the pond. In free play, dragging on open ground pans the map. To draw in a close view, hold an empty spot for about half a second first. A butterfly follows the bends in a trail of three or more nearby flowers. At night, light three fireflies to bring out the moon and stars. In snowy weather, draw a row of snowmen and tap one to start a wave. Tap water to blow bubbles and pop three in daylight to see a rainbow.
+- Tap 送礼物 for a five-stop trip. Drag the gift to a friend or simply tap the animal. Tap the gift for a hint, then 帮我送 for help. Tap 下一份 to move on. At the end tap 收回信, then tap a stamp to hear and read that friend's reply. Six trips cover all 21 animals.
+- Each handoff saves progress in this browser. Return to free play at any time and tap 继续送 to resume. Wearable gifts such as the swim ring and crown stay on display for this visit to the island.
+- Animals sometimes play together on their own. Use the parent menu to pause roaming, change audio settings or choose lighting and weather. Muting survives a refresh or a change of games in the same tab. Switch from rain to sunshine to see a rainbow, or tap a sleeping animal at night to wake it up. The back arrow or Escape returns to the original animal card.
+
+#### Light up the island and draw fireworks
+
+1. Tap the red lantern above the pond or choose 点亮小岛 from 全图 or 找一找. Tap an animal or its star, or swipe across several friends in one stroke. Tap 帮我点 for help. With the field focused, press Space to light the next star.
+2. A firework celebrates each completed area. Visit the next stop or tap 再玩一次 for another round. The browser remembers which of the 21 friends you have lit across all five stops, even when you replay an area. Leaving the game restores your lighting setting.
+3. Tap 放烟花 at any time. Choose a heart, star, butterfly, bunny or flower and tap the sky to launch another. Draw your own shape and lift your finger to see it sparkle. Drawings are never saved. The back arrow takes you back to the stars.
+
+#### Island ball relay
+
+1. Tap the ball at the top left. Tap an animal or its portrait to pass the ball. Swipe across several friends and lift your finger to pass to them in order. Tap the water for a splash. Select an animal on the map before starting to let it catch first.
+2. Each area has a different ball. Tap the ball itself to pass to a friend still waiting for a turn. Tap the place name at the top right to visit another area. With the field focused, press Space to pass automatically, or use the arrow keys to pick a portrait and press Enter to pass.
+3. After two friends catch the ball, tap 看接力 to watch the replay. Tap an area badge below to keep playing there. Get all 21 friends involved for the full 全岛接力. The browser saves only the order of first catches for this game.
+
+#### Island treasure hunt and kite flying
+
+1. Tap a chest on the island or choose 小岛寻宝 in the full map. Follow the picture or the spoken clue and tap the matching animal or landmark. Tap the picture to hear the clue again and return to the search area. Tap 提示 to highlight the answer, then 帮我找 for extra help.
+2. Tap 下一条线索 after each find. Three gems open the chest. Find a fish kite by the pond, a lion on the savanna, a panda in the bamboo grove, a swallow at the farm and a butterfly in the flower garden.
+3. Tap or drag to fly through three clouds and reveal a rainbow. The arrow keys and the 穿云朵 button work too. Tap 下一站 to start another hunt.
+4. Open 找一找 to fly any kite in your collection or tap a kite with a chest to search that area. Each gem and kite saves in this browser independently from gifts, train rides and activity stamps. If local storage is unavailable, progress may be lost when you leave the island.
+
+#### Rainbow train
+
+1. Tap 开火车. Pick up to three friends on the map or in the catalog at the top right. An empty carriage invites a nearby animal, and tapping a seated friend lets it get off. Tap the engine to depart. It can pick a passenger for you.
+2. Tap stars, draw a route or steer with the arrow keys. Tap several stars to queue stops, or use 去摘星 and 下一颗 to find the next one. Tap the engine for a whistle or a carriage to hear a name. Swap passengers with 换伙伴 and keep your stars.
+3. Collect five stars and tap 拍合照. Each illustrated picture shows the passengers, order of stops, lighting and weather. Swipe or use the left and right arrow keys to turn the pages. Tap the animals to greet them, or take the same friends on another trip with 再开一圈. Open the album with the camera button at the station.
+
+The trip and six latest pictures are saved in this browser, separately from gift deliveries. The game draws the pictures without accessing a camera. If storage is blocked, progress may be lost when leaving the map.
 
 ### Zoo and Dinosaur Valley
 

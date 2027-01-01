@@ -1,16 +1,16 @@
 "use client";
 
-import { Activity, useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useEffectEvent, useRef, useState } from "react";
 import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
 import AnimalMap, { MapIcon } from "./island/AnimalMap";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
 import { Family } from "./play/Family";
+import { LESSON_PREFERENCE_KEY, MUTE_KEY, loadAudioPreferences } from "./play/audioPreferences";
 
 type CategoryKey = "animals" | "vehicles" | "fruits" | "dinosaurs";
 type PlayStage = "name" | "sound" | "lesson";
-const LESSON_PREFERENCE_KEY = "little-ears-lesson-audio";
 
 type CardItem = {
   name: string;
@@ -157,13 +157,11 @@ export default function Home() {
   const tapHint = lessonOn ? "点一点，看动画、听讲解" : "点一点，听名字和声音";
 
   useEffect(() => {
-    let savedLessonOn = false;
-    try {
-      savedLessonOn = window.localStorage.getItem(LESSON_PREFERENCE_KEY) === "on";
-    } catch {
-      // Storage may be unavailable in privacy-restricted browsers; keep the safe default.
-    }
-    const preferenceTimer = window.setTimeout(() => setLessonOn(savedLessonOn), 0);
+    const saved = loadAudioPreferences(window);
+    const preferenceTimer = window.setTimeout(() => {
+      setLessonOn(saved.lessonOn);
+      setSpeakerOn(saved.speakerOn);
+    }, 0);
     return () => window.clearTimeout(preferenceTimer);
   }, []);
 
@@ -184,6 +182,30 @@ export default function Home() {
     audioPlayer.current = null;
     setPlayStage(null);
   };
+
+  // A family can bookmark the island without changing the normal card flow.
+  // Fragments also work with static hosts and leave the server markup intact.
+  const enterShortcut = useEffectEvent(() => {
+    const enter = window.location.hash === "#island";
+    if (enter === mapOpen) return;
+    cancelPlayback();
+    if (enter && category !== "animals") {
+      setCategory("animals");
+      setIndex(0);
+    }
+    setMapOpen(enter);
+  });
+  useEffect(() => {
+    const sync = (event: HashChangeEvent) => {
+      if (window.location.hash === "#island" || event.oldURL.endsWith("#island")) enterShortcut();
+    };
+    const frame = window.location.hash === "#island" ? requestAnimationFrame(() => enterShortcut()) : 0;
+    window.addEventListener("hashchange", sync);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
 
   const toggleLesson = () => {
     const nextLessonOn = !lessonOn;
@@ -217,8 +239,7 @@ export default function Home() {
         if (finished) return;
         finished = true;
         if (speakingTimer.current) clearTimeout(speakingTimer.current);
-        audio.onended = null;
-        audio.onerror = null;
+        audio.onended = audio.onerror = audio.onplaying = audio.onwaiting = null;
         if (audioResolve.current === finishClip) audioResolve.current = null;
         resolve();
       };
@@ -231,12 +252,24 @@ export default function Home() {
       audio.onerror = finishClip;
       audioPlayer.current = audio;
       audioResolve.current = finishClip;
-      if (maxDuration) {
+      // The first tap can arrive before a connection is ready. Count effect
+      // time from audible playback, and recover from a stalled clip even
+      // when the browser never fires an error or ended event.
+      const limit = (ms: number) => {
+        if (finished) return;
+        if (speakingTimer.current) clearTimeout(speakingTimer.current);
         speakingTimer.current = setTimeout(() => {
           audio.pause();
           finishClip();
-        }, maxDuration);
-      }
+        }, ms);
+      };
+      audio.onwaiting = () => limit(8000);
+      audio.onplaying = () => {
+        if (finished) return;
+        if (speakingTimer.current) clearTimeout(speakingTimer.current);
+        if (maxDuration) limit(Math.max(0, maxDuration - (audio.currentTime - start) * 1000));
+      };
+      limit(8000);
       void audio.play().catch(finishClip);
     })
   );
@@ -291,7 +324,13 @@ export default function Home() {
 
   const toggleSpeaker = () => {
     cancelPlayback();
-    setSpeakerOn((current) => !current);
+    setSpeakerOn(!speakerOn);
+    // A refresh on the island must not undo a parent's mute. Keep this
+    // choice scoped to the tab, just like switching between cards and games.
+    try {
+      if (speakerOn) window.sessionStorage.setItem(MUTE_KEY, "on");
+      else window.sessionStorage.removeItem(MUTE_KEY);
+    } catch { /* The in-memory switch still works. */ }
   };
 
   const themeTabs = (
@@ -360,6 +399,9 @@ export default function Home() {
         {mapOpen && <AnimalMap {...explorer} onListen={next => { void playAudio(items[next]); }}
           onExit={() => {
             cancelPlayback();
+            if (window.location.hash === "#island") {
+              window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+            }
             setMapOpen(false);
             requestAnimationFrame(() => mapDoor.current?.focus({ preventScroll: true }));
           }} />}

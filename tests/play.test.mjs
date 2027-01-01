@@ -17,12 +17,28 @@ const load = (file) => vite.ssrLoadModule("/app/" + file);
 const { planRound, nextTargets, mixture, titles, themes, catalogue, question } = await load("play/games.ts");
 const { pageSwipe, releasedOnToy } = await load("play/touch.ts");
 const { createClipPlayer } = await load("play/useClips.ts");
+const { loadAudioPreferences } = await load("play/audioPreferences.ts");
 const { tapStep, gesture } = await load("orchard/gestures.ts");
 const { gardens, grapeSites } = await load("orchard/garden.ts");
 const { Activities } = await load("play/Activities.tsx");
 const { PicnicStory } = await load("play/PicnicStory.tsx");
 const prompts = JSON.parse(await readFile(new URL("../app/play/prompts.json", import.meta.url), "utf8"));
 const home = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+
+test("restoring mute and lessons tolerates independent storage restrictions", () => {
+  const saved = key => ({ getItem: name => name === key ? "on" : null });
+  const sessionStorage = saved("little-ears-muted");
+  const localStorage = saved("little-ears-lesson-audio");
+  const blocked = () => { throw new DOMException("Storage denied", "SecurityError"); };
+  assert.deepEqual(loadAudioPreferences({ get localStorage() { return blocked(); }, sessionStorage }),
+    { lessonOn: false, speakerOn: false });
+  assert.deepEqual(loadAudioPreferences({ localStorage, sessionStorage: { getItem: blocked } }),
+    { lessonOn: true, speakerOn: true });
+  assert.deepEqual(loadAudioPreferences({ localStorage, sessionStorage }), { lessonOn: true, speakerOn: false });
+  const off = { getItem: () => "off" };
+  assert.deepEqual(loadAudioPreferences({ localStorage: off, sessionStorage: off }),
+    { lessonOn: false, speakerOn: true });
+});
 
 test("turn pages only with deliberate horizontal strokes that start outside toys", () => {
   assert.equal(pageSwipe(80, 17, true), false);
