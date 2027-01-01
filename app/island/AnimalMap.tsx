@@ -2,6 +2,7 @@
 
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { animalProfiles } from "../animalMotion";
+import { spoken } from "../play/games";
 import { useFamily } from "../play/useFamily";
 import { useClips } from "../play/useClips";
 import type { ExplorerProps } from "../valley/Explorer";
@@ -169,7 +170,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
       address, onReceived: post.receive, onAssist: post.assist, onClear: clear,
       onDiscover: discover,
       onNarrate(cue) {
-        say([{ src: "/audio/play/" + cue + ".wav" }]);
+        say([spoken(cue)]);
       },
       onPick(next, replay) {
         stopStory();

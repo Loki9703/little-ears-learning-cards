@@ -44,7 +44,9 @@
 
 在宝宝模式里，点果实摘下，再点砧板上的水果，每次完成一步，最后点小兔或盘子摆盘。也可以拖拽、划开、揉洗、画圈和长按。家长菜单里的「看示范」可以演示做法。
 
-宝宝模式、空闲语音、昼夜和天气保存在当前浏览器里。「空闲语音」控制宝宝模式下自由探索时的自动提醒，需先与页面互动。要让点读和小游戏也静音，请关闭「声音」。新增的中文引导语保存在 `public/audio/play`，文案在 `app/play/prompts.json`。在安装了普通话 SAPI 语音的 Windows 上，运行 `scripts/render-play-prompts.ps1` 可以重新生成提示语。
+宝宝模式、空闲语音、昼夜和天气保存在当前浏览器里。「空闲语音」控制宝宝模式下自由探索时的自动提醒，需先与页面互动。要让点读和小游戏也静音，请关闭「声音」。
+
+游戏直接播放 `public/audio/play` 里的普通话录音。修改 `app/play/prompts.json` 后，装好 uv 和 FFmpeg，运行 `uv run scripts/render-play-prompts.py glow` 可以更新点灯和烟花的旁白。也可指定单条编号，省略参数会处理全部提示。Windows 上仍可用 `scripts/render-play-prompts.ps1 -Prefix glow`。制作时用 edge-tts 将文案交给晓晓普通话语音合成，原始录音缓存在本机。播放器按每条 WAV 的内容更新缓存，提交时请一并包含 `app/play/voiceVersions.json`。
 
 ### 动物大地图
 

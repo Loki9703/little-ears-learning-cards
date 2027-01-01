@@ -33,6 +33,8 @@ Tap the speaker below the game to hear the clue again. When muted, tap the star 
 
 In baby mode, tap a fruit to pick it, tap it on the board for each preparation step, then tap the bunny or plate to serve it. Dragging, swiping, circling and holding still work. Opening the playroom preserves your orchard progress.
 
+The games play the Mandarin recordings in `public/audio/play`. Edit `app/play/prompts.json`, install uv and FFmpeg, then run `uv run scripts/render-play-prompts.py glow` to rebuild the lantern and fireworks lines. Use a single cue ID or omit the prefix for all prompts. During production, edge-tts sends the text to the Xiaoxiao Mandarin voice service and caches the recordings locally. Commit the updated WAVs and `app/play/voiceVersions.json` together so browsers refresh only the recordings that changed.
+
 ### Animal map
 
 Tap 大地图 at the top left of the zoo to explore one island with all 21 animals. The duck and goose share a lily pond, the frog jumps between two lily pads, and the fish follows the river. Cross the wooden bridges to find the panda in the bamboo grove and the elephant and lion on the savanna.

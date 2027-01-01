@@ -1,4 +1,5 @@
-import prompts from "./prompts.json";
+import type prompts from "./prompts.json";
+import voiceVersions from "./voiceVersions.json";
 
 export const themes = ["animals", "vehicles", "fruits", "dinosaurs"] as const;
 export type Theme = (typeof themes)[number];
@@ -186,7 +187,9 @@ export function mixture(names: string[]) {
 }
 
 export function spoken(cue: Cue) {
-  return { src: "/audio/play/" + cue + ".wav" };
+  // The CDN and browser may keep an immutable WAV for a week. Only refetch
+  // a prompt when the recording itself has changed.
+  return { src: "/audio/play/" + cue + ".wav?v=" + voiceVersions[cue] };
 }
 export function question(cue: Cue, round: Round, library: Library) {
   const clip = spoken(cue);

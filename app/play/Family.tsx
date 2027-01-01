@@ -11,7 +11,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import type { Cue, Library, Theme } from "./games";
+import { spoken, type Cue, type Library, type Theme } from "./games";
 import { defaults, FamilyContext, useFamily, type Settings } from "./useFamily";
 import Playroom from "./Playroom";
 import "./family.css";
@@ -228,7 +228,7 @@ function Guide({
       }
       voice ??= new Audio();
       voice.volume = 0.74;
-      voice.src = "/audio/play/" + cue + ".wav";
+      voice.src = spoken(cue).src;
       void voice.play().catch(() => {});
     }, 200);
     window.addEventListener("pointerdown", press, true);

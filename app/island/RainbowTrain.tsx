@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { AnimalSlug } from "../animalMotion";
-import type { Cue, Entry } from "../play/games";
+import { spoken as cue, type Cue, type Entry } from "../play/games";
 import type { Say } from "../play/useClips";
 import { useFamily } from "../play/useFamily";
 import { Icon } from "../valley/ExplorerControls";
@@ -12,7 +12,6 @@ import { createRide } from "./ride";
 import type { createIsland } from "./stage";
 import { Carriage, Engine, SnapshotIcon, Star } from "./TrainArt";
 
-const cue = (id: Cue) => ({ src: "/audio/play/" + id + ".wav" });
 const whistle = { src: "/audio/effects/train.mp3", volume: .37, limit: 820 };
 const arrivals: Record<Region, Cue> = {
   pond: "railPond", farm: "railFarm", garden: "railGarden", woods: "railWoods", plain: "railPlain",

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { AnimalSlug } from "../animalMotion";
-import type { Cue, Entry } from "../play/games";
+import { spoken as cue, type Entry } from "../play/games";
 import type { Say } from "../play/useClips";
 import { Icon } from "../valley/ExplorerControls";
 import { PortraitIcon } from "./IslandBook";
@@ -15,7 +15,6 @@ import "./glow.css";
 
 type Stage = RefObject<ReturnType<typeof createIsland> | null>;
 type Walk = ReturnType<typeof beginWalk> & { show?: boolean };
-const cue = (id: Cue) => ({ src: "/audio/play/" + id + ".wav" });
 
 export function useStarWalk(stage: Stage, items: Entry[], say: Say, clear: () => void) {
   const [saved, setSaved] = useState(loadLights);

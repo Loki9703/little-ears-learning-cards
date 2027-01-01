@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { animalProfiles, type AnimalSlug } from "../animalMotion";
-import type { Cue } from "../play/games";
+import { spoken, type Cue } from "../play/games";
 import prompts from "../play/prompts.json";
 import { tapSlop } from "../play/touch";
 import type { Say } from "../play/useClips";
@@ -14,7 +14,7 @@ import { loadJourney, presents, route, saveJourney, type Journey } from "./post"
 import type { createIsland } from "./stage";
 
 const names = new Map(Object.entries(animalProfiles).map(([name, data]) => [data.slug, name]));
-const voice = (id: Cue) => [{ src: "/audio/play/" + id + ".wav" }];
+const voice = (id: Cue) => [spoken(id)];
 type Phase = "away" | "carrying" | "delivered" | "letter";
 
 export function usePostOffice(region: Region, say: Say, clear: () => void) {

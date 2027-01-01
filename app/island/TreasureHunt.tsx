@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { Cue, Entry } from "../play/games";
+import { spoken as voice, type Entry } from "../play/games";
 import type { Say } from "../play/useClips";
 import { Icon } from "../valley/ExplorerControls";
 import { PortraitIcon, ToyIcon } from "./IslandBook";
@@ -14,7 +14,6 @@ import {
 import type { Point } from "./world";
 import "./treasure.css";
 
-const voice = (id: Cue) => ({ src: "/audio/play/" + id + ".wav" });
 type Stage = RefObject<ReturnType<typeof createIsland> | null>;
 type Session = Hunt & { origin?: Point };
 

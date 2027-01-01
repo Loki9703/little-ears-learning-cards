@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { AnimalSlug } from "../animalMotion";
-import type { Cue, Entry } from "../play/games";
+import { spoken as voice, type Entry } from "../play/games";
 import type { Say } from "../play/useClips";
 import { Icon } from "../valley/ExplorerControls";
 import { PortraitIcon } from "./IslandBook";
@@ -15,7 +15,6 @@ import "./relay.css";
 
 type Stage = RefObject<ReturnType<typeof createIsland> | null>;
 type Round = { area: Region; first?: AnimalSlug; show?: boolean; take?: number };
-const voice = (id: Cue) => ({ src: "/audio/play/" + id + ".wav" });
 
 export function useRelay(stage: Stage, items: Entry[], say: Say, clear: () => void) {
   const pitchRef = useRef<ReturnType<typeof createPitch> | null>(null);

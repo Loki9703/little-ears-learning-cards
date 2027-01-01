@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test, { after } from "node:test";
 import { createServer } from "vite";
@@ -14,7 +15,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const load = (file) => vite.ssrLoadModule("/app/" + file);
-const { planRound, nextTargets, mixture, titles, themes, catalogue, question } = await load("play/games.ts");
+const { planRound, nextTargets, mixture, titles, themes, catalogue, question, spoken } = await load("play/games.ts");
 const { pageSwipe, releasedOnToy } = await load("play/touch.ts");
 const { createClipPlayer } = await load("play/useClips.ts");
 const { loadAudioPreferences } = await load("play/audioPreferences.ts");
@@ -202,7 +203,9 @@ test("every spoken direction is a distinct, non-silent local PCM file", async ()
     assert.equal(pcm.length, size, name);
     let peak = 0;
     for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
-    assert.ok(peak > 256, name);
+    assert.ok(peak > 256 && peak < 30000, name);
+    const stamp = createHash("sha256").update(data).digest("hex").slice(0, 12);
+    assert.equal(spoken(name).src, "/audio/play/" + name + ".wav?v=" + stamp, name);
     const duplicate = recordings.find((clip) => clip.pcm.equals(pcm));
     assert.ok(!duplicate, name + " duplicates " + duplicate?.name);
     recordings.push({ name, pcm });
@@ -217,7 +220,7 @@ test("listening plays a question then the selected sound, without revealing its 
     const playlist = question(key, round, library);
     assert.deepEqual(
       playlist.map((clip) => clip.src),
-      ["/audio/play/" + key + ".wav", "cry.wav"],
+      [spoken(key).src, "cry.wav"],
     );
   }
 });
@@ -228,7 +231,7 @@ test("a finished feeding round names the animal, including when replaying the re
     const library = { animals: { items: [animal] }, dinosaurs: { items: [] } };
     assert.deepEqual(
       question(round.result, round, library).map((clip) => clip.src),
-      ["/audio/play/yummy.wav", animal.audio],
+      [spoken("yummy").src, animal.audio],
     );
     assert.equal(question(round.cues[0], round, library).length, 1);
   }
