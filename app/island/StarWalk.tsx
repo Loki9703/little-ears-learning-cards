@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import type { AnimalSlug } from "../animalMotion";
 import { spoken as cue, type Entry } from "../play/games";
 import type { Say } from "../play/useClips";
@@ -14,14 +14,16 @@ import type { createIsland } from "./stage";
 import "./glow.css";
 
 type Stage = RefObject<ReturnType<typeof createIsland> | null>;
-type Walk = ReturnType<typeof beginWalk> & { show?: boolean };
 
-export function useStarWalk(stage: Stage, items: Entry[], say: Say, clear: () => void) {
+export function useStarWalk(stage: Stage, items: Entry[], say: Say, clear: () => void, fireworksOnly: boolean) {
   const [saved, setSaved] = useState(loadLights);
-  const [walk, setWalk] = useState<Walk | null>(null);
-  const area = walk?.area ?? "pond";
+  const [walk, setWalk] = useState<ReturnType<typeof beginWalk> | null>(null);
+  // Fireworks can sit over a walk or open on their own without starting one.
+  const [sky, setSky] = useState<Region | null>(fireworksOnly ? "pond" : null);
+  const area = sky ?? walk?.area ?? "pond";
   const lit = walk?.lit ?? [];
-  const court: Court | null = walk ? walk.show ? "all" : area : null;
+  const court: Court | null = sky ? "all" : walk?.area ?? null;
+  const fromWalk = !!sky && !!walk;
   const teamHere = friends[area];
   const missing = teamHere.find(id => !lit.includes(id));
   const complete = saved.length === team.length;
@@ -36,7 +38,7 @@ export function useStarWalk(stage: Stage, items: Entry[], say: Say, clear: () =>
     play(done && !complete ? nextCourt(to, saved) : to);
   }
   function reveal(ids: AnimalSlug[]) {
-    if (!walk || walk.show) return;
+    if (!walk || sky) return;
     const fresh = ids.filter(id => !lit.includes(id));
     const last = fresh.at(-1) ?? ids.at(-1);
     if (!last) return;
@@ -53,19 +55,18 @@ export function useStarWalk(stage: Stage, items: Entry[], say: Say, clear: () =>
       say([cue(progress.length === team.length ? "glowAll" : "glowDone")]);
     else if (name) say([{ src: name }]);
   }
-  function show() {
-    if (!walk) return;
+  function show(to: Region) {
     clear();
-    setWalk({ ...walk, show: true });
-    say([cue("glowDraw")]);
+    setSky(to);
+    if (walk) say([cue("glowDraw")]);
   }
-  function close() { clear(); setWalk(null); }
+  function close() { clear(); setSky(null); setWalk(null); }
   function back() {
-    if (!walk?.show) return close();
+    if (!fromWalk) return close();
     clear();
-    setWalk({ ...walk, show: false });
+    setSky(null);
   }
-  return { stage, saved, area, court, lit, complete, missing, next, start, play, reveal, show, back, close };
+  return { stage, saved, area, court, fromWalk, lit, complete, missing, next, start, play, reveal, show, back, close };
 }
 type Game = ReturnType<typeof useStarWalk>;
 
@@ -112,6 +113,22 @@ export function GlowDoor({ game, region, close }: { game: Game; region: Region; 
   </button>;
 }
 
+export function FireworkDoor({ open, ref }: { open: () => void; ref?: Ref<HTMLButtonElement> }) {
+  return <button type="button" ref={ref} className="firework-door" onClick={open}>
+    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" aria-hidden="true">
+      <path d="M19 41Q25 33 22 24" stroke="#ffe898" strokeWidth="2.8"/>
+      {["#ffe568","#ff96ac","#78fff3","#ffd274","#ff9dca","#9ce3ff","#ffd274","#ff96ac"].map((ink, i) =>
+        <g key={i} transform={`rotate(${i * 45} 22 19)`} stroke={ink}>
+          <path d="M22 13Q23 10 22 6" strokeWidth="3.1"/>
+          <path d="M28 6L29 4" strokeWidth="2.6"/>
+        </g>)}
+      <path d="M22 11L24 17L30 19L24 21L22 27L20 21L14 19L20 17Z" fill="#fff8bf"/>
+      <path d="M37 24L38.5 28.5L43 30L38.5 31.5L37 36L35.5 31.5L31 30L35.5 28.5Z" fill="#fff"/>
+    </svg>
+    放烟花
+  </button>;
+}
+
 function Design({ id }: { id: Region }) {
   return <svg viewBox="-1.35 -1.35 2.7 2.7" aria-hidden="true">
     <polygon points={shapes.get(id)!.map(p => p.x.toFixed(3) + "," + p.y.toFixed(3)).join(" ")}
@@ -125,8 +142,8 @@ export function GlowProgress({ game }: { game: Game }) {
   const show = court === "all";
   return <div className="glow-progress" role="status">
     <Lamp/>
-    <span>{show ? "画烟花" : !missing ? "点亮啦" : places[area].title}
-      <small>{show ? complete ? "全岛亮啦" : "划一划，松手" : `全岛 ${saved.length}/${team.length}`}</small>
+    <span>{show ? "放烟花" : !missing ? "点亮啦" : places[area].title}
+      <small>{show ? complete && game.fromWalk ? "全岛亮啦" : "点一点，画一画" : `全岛 ${saved.length}/${team.length}`}</small>
     </span>
     {!show && <div className="glow-badges" aria-label={`这里点亮了${lit.length}颗星星`}>
       {friends[area].map(id => <span key={id} data-lit={lit.includes(id)}>
@@ -136,19 +153,19 @@ export function GlowProgress({ game }: { game: Game }) {
   </div>;
 }
 
-type Props = { game: Game; dialog: boolean; paused: boolean; audible: boolean; baby: boolean };
-export function GlowField({ game, dialog, paused, audible, baby }: Props) {
+type Props = { game: Game; dialog: boolean; paused: boolean; audible: boolean; baby: boolean; onPlay: () => void };
+export function GlowField({ game, dialog, paused, audible, baby, onPlay }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const night = useRef<ReturnType<typeof createNight> | null>(null);
   const { area, court, missing, reveal, lit, complete } = game;
   const show = court === "all";
   const guide = baby && !dialog && !paused;
   const [design, setDesign] = useState(area);
-  const options = { area, show, lit, complete, reveal, dialog, paused, audible };
+  const options = { area, show, lit, complete, reveal, dialog, paused, audible, onPlay };
   useLayoutEffect(() => {
     if (night.current) night.current.configure(options);
     else {
-      night.current = createNight(root.current!, game.stage.current!, options);
+      night.current = createNight(root.current!, game.stage, options);
       root.current?.focus({ preventScroll: true });
     }
   });
@@ -173,7 +190,7 @@ export function GlowField({ game, dialog, paused, audible, baby }: Props) {
         <button type="button" className="glow-help" onClick={() => missing ? reveal([missing]) : game.play(area)}>
           {missing ? <><PortraitIcon slug={missing}/>帮我点</> : <><StarFace/>再玩一次</>}
         </button>
-        <button type="button" className="glow-show" data-guide={guide && !missing && complete || undefined} onClick={game.show}>
+        <button type="button" className="glow-show" data-guide={guide && !missing && complete || undefined} onClick={() => game.show(area)}>
           <Design id={area}/>放烟花
         </button>
         <button type="button" className="glow-next" data-guide={guide && !missing && !complete || undefined}

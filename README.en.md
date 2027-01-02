@@ -56,9 +56,11 @@ To bookmark the island, append `#island` to the home URL. The back button at the
 
 #### Light up the island and draw fireworks
 
+Tap 放烟花 at the top right of the zoo or in the bottom row of the map. No stars are required. Tap the sky or a shape to send up a whistling rocket and hear it burst. Draw a line and lift your finger to launch your own design. Drawings are never saved. The back arrow returns you to the screen you came from.
+
 1. Tap the red lantern above the pond or choose 点亮小岛 from 全图 or 找一找. Tap an animal or its star, or swipe across several friends in one stroke. Tap 帮我点 for help. With the field focused, press Space to light the next star.
 2. A firework celebrates each completed area. Visit the next stop or tap 再玩一次 for another round. The browser remembers which of the 21 friends you have lit across all five stops, even when you replay an area. Leaving the game restores your lighting setting.
-3. Tap 放烟花 at any time. Choose a heart, star, butterfly, bunny or flower and tap the sky to launch another. Draw your own shape and lift your finger to see it sparkle. Drawings are never saved. The back arrow takes you back to the stars.
+3. While lighting stars, you can tap 放烟花 at any time. Choose a heart, star, butterfly, bunny or flower. Tap the back arrow to resume lighting stars.
 
 #### Island ball relay
 

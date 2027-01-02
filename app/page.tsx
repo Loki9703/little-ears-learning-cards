@@ -4,6 +4,7 @@ import { Activity, useEffect, useEffectEvent, useRef, useState } from "react";
 import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
 import AnimalMap, { MapIcon } from "./island/AnimalMap";
+import { FireworkDoor } from "./island/StarWalk";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
 import { Family } from "./play/Family";
@@ -150,8 +151,9 @@ for (const { items } of Object.values(categories)) {
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
   const [index, setIndex] = useState(0);
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState<"island" | "fireworks" | null>(null);
   const mapDoor = useRef<HTMLButtonElement>(null);
+  const fireworkDoor = useRef<HTMLButtonElement>(null);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [lessonOn, setLessonOn] = useState(false);
   const [playStage, setPlayStage] = useState<PlayStage | null>(null);
@@ -196,7 +198,7 @@ export default function Home() {
   // A family can bookmark the island without changing the normal card flow.
   // Fragments also work with static hosts and leave the server markup intact.
   const enterShortcut = useEffectEvent(() => {
-    const enter = window.location.hash === "#island";
+    const enter = window.location.hash === "#island" ? "island" : null;
     if (enter === mapOpen) return;
     cancelPlayback();
     if (enter && category !== "animals") {
@@ -396,22 +398,25 @@ export default function Home() {
             : "点动物换动作，点空地让动物走过去。下方的名字" + tapHint}，在空地左右滑动换一只</span>
           {themeTabs}
           <button ref={mapDoor} type="button" className="island-door" aria-label="动物大地图"
-            onClick={() => { cancelPlayback(); setMapOpen(true); }}>
+            onClick={() => { cancelPlayback(); setMapOpen("island"); }}>
             <MapIcon />大地图
           </button>
+          <FireworkDoor ref={fireworkDoor} open={() => { cancelPlayback(); setMapOpen("fireworks"); }}/>
         </>
       } />
     );
     return (
       <>
-        {mapOpen && <AnimalMap {...explorer} onListen={next => { void playAudio(items[next]); }}
+        {mapOpen && <AnimalMap key={mapOpen} {...explorer} fireworksOnly={mapOpen === "fireworks"}
+          onListen={next => { void playAudio(items[next]); }}
           onExit={() => {
             cancelPlayback();
             if (window.location.hash === "#island") {
               window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
             }
-            setMapOpen(false);
-            requestAnimationFrame(() => mapDoor.current?.focus({ preventScroll: true }));
+            setMapOpen(null);
+            const opener = mapOpen === "fireworks" ? fireworkDoor : mapDoor;
+            requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
           }} />}
         <Activity mode={mapOpen ? "hidden" : "visible"}>{zoo}</Activity>
       </>

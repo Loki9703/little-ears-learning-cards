@@ -1,6 +1,7 @@
 import { clamp } from "../valley/motion";
 import { gradient, oval, type Brush } from "../zoo/paint";
 import { blend } from "../zoo/playPose";
+import { flightTime } from "./fireworkAudio";
 import { designs, shapes, type lightTargets } from "./lights";
 import type { Region } from "./places";
 import type { Point, Screen } from "./world";
@@ -103,9 +104,39 @@ export function twilight(c: Brush, size: Screen, time: number, show: boolean, on
   glint(c, tip.x, tip.y, 19, "#fff");
 }
 
-export function fireworks(c: Brush, burst: Burst) {
+function ascent(c: Brush, { x, y, age, area }: Burst, size: Screen) {
+  const t = 1 + age / flightTime;
+  const height = size.height - (size.height <= 480 ? 68 : 90) - y;
+  const drift = (size.width * .5 - x) * .22;
+  const point = (s: number) => ({
+    x: x + drift * (1 - s) + Math.sin(s * tau * 2) * (1 - s) * 4,
+    y: y + height * (1 - s) * (1 - .36 * s),
+  });
+  const head = point(t);
+  c.save();
+  let end = head;
+  for (let i = 1; i <= 16; i++) {
+    const s = Math.max(0, t - i * .022);
+    const p = point(s), f = 1 - i / 17;
+    c.globalAlpha = f;
+    path(c, [end, p], i < 5 ? "#fffaab" : "#ffad46", 4 * f);
+    if (i % 2 === 0) {
+      const dx = Math.sin(s * 74 + i) * i * .65;
+      oval(c, p.x + dx, p.y, 2 * f, 2 * f, designs[area].color);
+    }
+    if (!s) break;
+    end = p;
+  }
+  c.globalAlpha = 1;
+  glow(c, head.x, head.y, 23, "#ffb538cf");
+  glint(c, head.x, head.y, 11, "#fffdeb");
+  c.restore();
+}
+
+export function fireworks(c: Brush, burst: Burst, size: Screen) {
   const { x, y, age, radius, shape, area } = burst;
-  if (age < 0 || age > 2.36) return;
+  if (age < -flightTime || age > 2.36) return;
+  if (age < 0) return ascent(c, burst, size);
   const points = shape ?? shapes.get(area)!;
   const tint = designs[area].color;
   const expansion = 1 - (1 - clamp(age / .81)) ** 3;

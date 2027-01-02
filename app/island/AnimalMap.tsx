@@ -17,7 +17,7 @@ import { SnapshotIcon } from "./TrainArt";
 import { TrainAlbum } from "./TrainAlbum";
 import { HuntDoor, HuntProgress, HuntTray, KiteShelf, MapChest, useTreasure } from "./TreasureHunt";
 import { KiteSky } from "./KiteSky";
-import { GlowDoor, GlowField, GlowProgress, PathLamp, useStarWalk } from "./StarWalk";
+import { FireworkDoor, GlowDoor, GlowField, GlowProgress, PathLamp, useStarWalk } from "./StarWalk";
 import { wearables } from "./post";
 import { createIsland } from "./stage";
 import { riverWindow } from "./river";
@@ -43,6 +43,7 @@ export function MapIcon() {
 }
 
 type Props = Omit<ExplorerProps, "onPlay" | "index" | "onSelect"> & {
+  fireworksOnly: boolean;
   onListen: (index: number) => void;
   onExit: () => void;
 };
@@ -90,7 +91,7 @@ const Rainbow = memo(function Rainbow() {
   );
 });
 
-export default function AnimalMap({ items, onListen, player, onExit, ...controls }: Props) {
+export default function AnimalMap({ items, onListen, player, onExit, fireworksOnly, ...controls }: Props) {
   const { baby, sky, weather } = useFamily();
   const { speakerOn, onStop, playStage } = controls;
   const field = useRef<HTMLDivElement>(null);
@@ -125,7 +126,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
   const train = useTrain(stage, items, say, clear);
   const hunt = useTreasure(stage, items, say, clear);
   const relay = useRelay(stage, items, say, clear);
-  const glow = useStarWalk(stage, items, say, clear);
+  const glow = useStarWalk(stage, items, say, clear, fireworksOnly);
   const court = relay.court ?? glow.court;
   const exploring = !post.active && !train.active && !hunt.active && !court;
   const boarding = train.mode === "boarding";
@@ -193,7 +194,8 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
     stage.current?.selectFromCatalog(next);
   };
   const endDrawing = () => stage.current?.goRegion(region);
-  const back = post.active ? post.close : train.active ? train.close : hunt.active ? hunt.close :
+  const backToZoo = fireworksOnly || (exploring && !prompt.drawing);
+  const back = backToZoo ? onExit : post.active ? post.close : train.active ? train.close : hunt.active ? hunt.close :
     relay.court ? relay.back : glow.court ? glow.back : prompt.drawing ? endDrawing : onExit;
   const go = (to: Region) => {
     field.current?.focus({ preventScroll: true });
@@ -204,10 +206,10 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
     setPanel("catalog");
   };
   const backButton = <button type="button" className="island-back"
-    aria-label={exploring && !prompt.drawing ? "返回动物园" : relay.court === "all" ? "回到传彩球" :
-      glow.court === "all" ? "回到点亮小岛" : "回到大地图"} onClick={back}>
-    <Icon name="back" /><span>{exploring && !prompt.drawing ? "返回" : relay.court === "all" ? "继续传" :
-      glow.court === "all" ? "去点灯" : "自由玩"}</span>
+    aria-label={backToZoo ? "返回动物园" : relay.court === "all" ? "回到传彩球" :
+      glow.fromWalk ? "回到点亮小岛" : "回到大地图"} onClick={back}>
+    <Icon name="back" /><span>{backToZoo ? "返回" : relay.court === "all" ? "继续传" :
+      glow.fromWalk ? "去点灯" : "自由玩"}</span>
   </button>;
   return (
     <main className="dino-valley zoo-world animal-map" aria-label="动物大地图"
@@ -309,7 +311,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
             </button>
           </div>}
         </>}
-        footer={glow.court ? <GlowField key={glow.court} game={glow} dialog={dialog} baby={baby} paused={paused} audible={speakerOn}/> :
+        footer={glow.court ? <GlowField key={glow.court} game={glow} dialog={dialog} baby={baby} paused={paused} audible={speakerOn} onPlay={stopStory}/> :
           relay.court ? <RelayField key={relay.court + (relay.round?.take ?? 0)}
           relay={relay} baby={baby} paused={paused} audible={speakerOn} dialog={dialog} onPlay={stopStory}/> :
           hunt.flying ? <KiteSky area={hunt.area} paused={paused} audible={speakerOn} dialog={dialog}
@@ -347,6 +349,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
                 data-activity={prompt.id} onClick={() => stage.current?.replay()}>
                 <PlayIcon id={prompt.id} /><span>{prompt.text}</span>
               </button>}
+          <FireworkDoor open={() => glow.show(region)}/>
           <TrainDoor train={train} selected={item ? animalProfiles[item.name].slug : undefined}/>
           <button type="button" className="island-find" onClick={find} aria-haspopup="dialog" aria-label="找一找，找动物、找玩法、寻宝">
             <Icon name="grid" />找一找
@@ -354,8 +357,10 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
           </button>
         </footer>}
       >
-        <p className="island-family-tip">{glow.court
-          ? "点亮动物旁的星星，或一笔划过几个朋友。点「放烟花」，小手画出形状，松开就能看到自己的烟花。"
+        <p className="island-family-tip">{glow.court === "all"
+          ? "点天空放烟花，点下方的图案换形状。也可以自己画，松手就能看到画好的烟花。"
+          : glow.court
+          ? "点亮动物旁的星星，或一笔划过几个朋友。随时可以点「放烟花」。"
           : relay.court
           ? "点动物或头像传球，划过几只动物可以连传。点彩球让它自己找朋友，点空地让球弹跳。传给两位朋友后，点「看接力」重放第一次接球的顺序。"
           : hunt.flying
@@ -366,7 +371,7 @@ export default function AnimalMap({ items, onListen, player, onExit, ...controls
           ? "点动物上车，点车厢下车。点车头出发。点星星或画出轨道，集齐五颗星星就能拍合照。"
           : post.active
           ? "把礼物拖给朋友，或直接点动物。点礼物看提示，再点「帮我送」就能送达。"
-          : "点彩球玩接力，点宝箱寻宝，点星星灯笼去点灯、画烟花。点「找一找」翻图鉴、放风筝。按住空地能画花路，夜里有萤火虫。"}</p>
+          : "点「放烟花」就能画烟花。点彩球玩接力，点宝箱寻宝，点红灯笼去点灯。点「找一找」翻图鉴、放风筝。按住空地能画花路，夜里有萤火虫。"}</p>
       </ExplorerControls>
       </BookArt>
       {letter && <Letter post={post} />}

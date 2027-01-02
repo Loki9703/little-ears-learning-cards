@@ -24,6 +24,7 @@ test("server-renders the learning-card application", async () => {
   assert.match(html, /aria-label="选择认知主题"/);
   assert.match(html, /aria-label="动物园"/);
   assert.match(html, /aria-label="动物大地图"/);
+  assert.match(html, /<button type="button" class="firework-door">[^]*?放烟花<\/button>/);
   assert.match(html, /data-animal="dog"/);
   assert.match(html, /小狗的专属动作，追彩球/);
   assert.match(html, />动物<\/button>/);

@@ -1,5 +1,6 @@
 import type { AnimalSlug } from "../animalMotion";
 import { tapSlop } from "../play/touch";
+import { createFireworkAudio, flightTime } from "./fireworkAudio";
 import { burstFrame, drawing, lightHits, lightTargets, samplePath, skyOrder } from "./lights";
 import { fireworks, twilight, type Burst } from "./nightPaint";
 import type { Region } from "./places";
@@ -12,10 +13,12 @@ type Options = {
   area: Region; show: boolean; lit: AnimalSlug[]; complete: boolean;
   paused: boolean; audible: boolean; dialog: boolean;
   reveal: (ids: AnimalSlug[]) => void;
+  onPlay: () => void;
 };
 type Hand = { id: number; line: Point[]; ids: AnimalSlug[]; moved: boolean };
+type Launch = { delay?: number; auto?: boolean; sketch?: ReturnType<typeof drawing> };
 
-export function createNight(root: HTMLElement, scene: ReturnType<typeof createIsland>, initial: Options) {
+export function createNight(root: HTMLElement, stage: { current: ReturnType<typeof createIsland> | null }, initial: Options) {
   let options = initial;
   const { area, show } = initial;
   const canvas = root.querySelector("canvas")!;
@@ -24,6 +27,7 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
     node => [node.dataset.light as AnimalSlug, node] as const));
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const audio = createTouchAudio();
+  const rockets = createFireworkAudio();
   let size: Screen = { width: 0, height: 0 };
   let frame = 0, last = 0, time = 0, step = 0;
   let design = area, hand: Hand | undefined;
@@ -32,21 +36,28 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
   const still = () => options.paused || reduced.matches;
   // Pausing automatic play still allows a tap to move an animal. Follow
   // its last few frames so the star stays beside it on the new lily pad.
-  const active = () => !still() || scene.moving || (!show && scene.animating);
-  const targets = () => lightTargets(scene.players(), area, size);
-  const add = (at: Point, id: Region, delay = 0, sketch?: ReturnType<typeof drawing>) => {
+  const active = () => !still() || stage.current?.moving || (!show && stage.current?.animating);
+  const targets = () => lightTargets(stage.current?.players() ?? [], area, size);
+  function sound(burst: Burst, auto: boolean) {
+    if (options.audible && usable() && !(auto && still())) {
+      void rockets.play(auto, () => still() ? 0 : burst.age + flightTime);
+    }
+  }
+  function add(at: Point, id: Region, { delay = 0, sketch, auto = false }: Launch = {}) {
     const bounds = burstFrame(size, sketch ?? at, sketch ? sketch.radius * 1.18 : 0);
-    bursts.push({ ...bounds, area: id, shape: sketch?.shape, age: still() ? .9 : -delay });
+    const burst = { ...bounds, area: id, shape: sketch?.shape, age: still() ? .9 : -flightTime - delay };
+    bursts.push(burst);
     if (bursts.length > (still() ? 1 : 6)) bursts.shift();
-  };
+    if (!delay) sound(burst, auto);
+  }
   function fanfare() {
     const { width, height } = size;
-    add({ x: width * .5, y: height * .35 }, area);
+    add({ x: width * .5, y: height * .35 }, area, { auto: true });
     if (!show || still()) return;
     const index = skyOrder.indexOf(area);
     for (let i = 1; i < (options.complete ? 5 : 3); i++) {
       add({ x: width * (i % 2 ? .23 : .77), y: height * (i < 3 ? .66 : .29) },
-        skyOrder[(index + i) % skyOrder.length], i * .51);
+        skyOrder[(index + i) % skyOrder.length], { delay: i * flightTime * .85 });
     }
   }
   function draw(dt: number) {
@@ -60,15 +71,23 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
     }
     const on = [...lit].flatMap(id => friends.filter(p => p.slug === id));
     twilight(c, size, time, show, on, friends.filter(p => !lit.has(p.slug)), hand?.line ?? []);
-    bursts = bursts.filter(burst => (burst.age += dt) < 2.36);
-    for (const burst of bursts) fireworks(c, burst);
+    bursts = bursts.filter(burst => {
+      const waiting = burst.age < -flightTime;
+      burst.age += dt;
+      if (waiting && burst.age >= -flightTime) sound(burst, true);
+      return burst.age < 2.36;
+    });
+    for (const burst of bursts) fireworks(c, burst, size);
   }
-  function tick(now: number) {
+  function tick() {
     frame = 0;
     if (!usable()) return;
+    // A frame timestamp can predate the work of mounting the entire map.
+    // Start the flight clock when the first frame is actually painted.
+    const now = performance.now();
     const playing = active();
-    if (!playing || !last || now - last >= (hand || bursts.length || scene.moving ? 15 : 32)) {
-      draw(last && !still() ? Math.min(.08, (now - last) / 1000) : 0);
+    if (!playing || !last || now - last >= (hand || bursts.length || stage.current?.moving ? 15 : 32)) {
+      draw(last && !still() ? (now - last) / 1000 : 0);
       last = now;
     }
     if (playing) frame = requestAnimationFrame(tick);
@@ -84,6 +103,7 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
     frame = last = 0;
     hand = undefined;
     audio.stop();
+    rockets.stop();
     if (still()) {
       bursts = bursts.slice(-1);
       for (const b of bursts) b.age = .9;
@@ -92,10 +112,12 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
   }
   function launch(id: Region = design, at?: Point, sketch?: ReturnType<typeof drawing>) {
     if (!usable() || !show) return;
+    options.onPlay();
+    // Once the child takes over, drop the unlaunched part of the opening display.
+    bursts = bursts.filter(b => b.age >= -flightTime);
     design = id;
     const x = [.5, .23, .77, .38, .66][step++ % 5];
-    add(at ?? { x: size.width * x, y: size.height * (step % 2 ? .39 : .62) }, id, 0, sketch);
-    if (options.audible) audio.play("firefly");
+    add(at ?? { x: size.width * x, y: size.height * (step % 2 ? .39 : .62) }, id, { sketch });
     refresh();
   }
   function resize() {
@@ -109,6 +131,7 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
     canvas.height = Math.ceil(height * ratio);
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     bursts = [];
+    rockets.stop();
     if (first && show) fanfare();
     refresh();
   }
@@ -148,10 +171,7 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
     hand = undefined;
     if (show) return launch(design, point(e), drawing(line));
     if (ids.length) options.reveal(ids);
-    else {
-      if (options.audible) audio.play("firefly");
-      add(point(e), area);
-    }
+    else add(point(e), area);
     refresh();
   }
   function key(e: KeyboardEvent) {
@@ -202,7 +222,10 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
       const done = !show && options.lit.length < nodes.size && next.lit.length === nodes.size;
       if (!next.lit.length && options.lit.length) bursts = [];
       options = next;
-      if (!options.audible) audio.stop();
+      if (!options.audible) {
+        audio.stop();
+        rockets.stop();
+      }
       if (done) fanfare();
       if (reset) sync();
       else refresh();
@@ -212,6 +235,7 @@ export function createNight(root: HTMLElement, scene: ReturnType<typeof createIs
       observer.disconnect();
       cancelAnimationFrame(frame);
       audio.dispose();
+      rockets.dispose();
     },
   };
 }

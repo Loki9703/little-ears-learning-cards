@@ -17,6 +17,7 @@ const { chests, chestSize } = await load("treasure");
 const { regions, regionAt, hitToy } = await load("places");
 const { homes, locate, pondCamera } = await load("world");
 const { distance } = await load("railway");
+const { createFireworkAudio, flightTime } = await load("fireworkAudio");
 const { zooBounds } = await vite.ssrLoadModule("/app/zoo/framing.ts");
 const screens = [[320,480],[320,568],[375,667],[390,844],[430,900],[480,320],[568,320],[667,375],
   [844,390],[540,481],[681,520],[820,1180],[1366,768],[1920,1080],[2560,1440]];
@@ -129,6 +130,70 @@ test("every place gets a different display and even an edge tap keeps the outlin
       assert.ok(xx > 0 && xx < width && yy > 64 && yy < height - 68);
     }
   }
+});
+
+test("the local firework whistles upward, then peaks as the trail reaches the burst", async () => {
+  const wav = await readFile(new URL("../app/island/island-firework.wav", import.meta.url));
+  assert.equal(wav.toString("ascii", 8, 16), "WAVEfmt ");
+  assert.equal(wav.readUInt16LE(22), 1);
+  assert.equal(wav.readUInt16LE(34), 16);
+  const rate = wav.readUInt32LE(24);
+  const samples = Float32Array.from({ length: wav.readUInt32LE(40) / 2 }, (_, i) => wav.readInt16LE(44 + 2*i) / 32768);
+  const segment = (start, end) => samples.slice(Math.round(rate * start), Math.round(rate * end));
+  const peak = data => data.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const crossings = data => data.filter((v, i) => v > 0 && data[i-1] <= 0).length;
+  // Compare equal parts of the climb, clear of the initial ignition noise.
+  const early = segment(.2 * flightTime, .4 * flightTime);
+  const high = segment(.65 * flightTime, .85 * flightTime);
+  assert.ok(flightTime >= .9 && peak(high) > .02);
+  assert.ok(peak(early) > .01 && crossings(high) > crossings(early) * 1.25);
+  const boom = samples.findIndex(v => Math.abs(v) > .15) / rate;
+  assert.ok(Math.abs(boom - flightTime) < .02);
+  assert.ok(peak(samples) < .5 && peak(segment(boom, boom + .1)) > 3 * peak(high));
+  assert.ok(peak(segment(boom + .22, boom + .5)) > .01);
+  assert.ok(peak(samples.slice(-500)) < .002);
+});
+
+test("overlapping fireworks share one decoded clip and mute cancels both live and pending launches", async t => {
+  const mock = (name, value) => {
+    const old = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name]);
+  };
+  let now = 0, decodes = 0, stops = 0;
+  const starts = [];
+  mock("document", { hidden: false });
+  mock("performance", { now: () => now });
+  mock("fetch", async () => new Response(new Uint8Array(4)));
+  mock("AudioContext", class {
+    state = "running";
+    async decodeAudioData() { decodes++; return {}; }
+    createGain() { return { gain: {}, connect() {} }; }
+    createBufferSource() {
+      return {
+        connect(node) { return node; },
+        start(_, offset) { starts.push(offset); },
+        stop() { stops++; },
+      };
+    }
+    async close() {}
+  });
+  const audio = createFireworkAudio();
+  const first = audio.play(false, () => 0);
+  audio.stop();
+  await first;
+  assert.deepEqual(starts, []);
+  await audio.play(false, () => .052);
+  now += 220;
+  await audio.play(false, () => 0);
+  assert.deepEqual(starts, [.052, 0]);
+  assert.equal(decodes, 1);
+  assert.equal(stops, 0);
+  now += 220;
+  await audio.play(false, () => flightTime + .2);
+  assert.equal(starts.length, 2);
+  audio.dispose();
+  assert.equal(stops, 2);
 });
 
 test("new Mandarin prompts have matching local speech, including help and completion", async () => {
