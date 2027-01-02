@@ -83,14 +83,15 @@ function Cane() {
   </>;
 }
 
-function Cub({ panda }: { panda: boolean }) {
+function Cub({ panda, black }: { panda: boolean; black?: boolean }) {
   const id = useId();
   const fur = `url(#${id})`, dark = `url(#${id}-dark)`;
   const profile = panda ? animalProfiles.大熊猫 : animalProfiles.小熊;
   const frame = bearFrame(animalPose(profile, 0, 0, 0, 0), panda);
   const limbs = (hind: boolean, feet: boolean, side?: number) => petLegs.map((leg, i) => {
     if (leg.hind !== hind || (side && leg.side !== side)) return null;
-    const { path, transform, color } = frame.limbs[i];
+    const { path, transform } = frame.limbs[i];
+    const color = black ? (leg.side < 0 ? "#252337" : "#444259") : frame.limbs[i].color;
     if (!feet) return <path key={leg.name} data-leg={leg.name} d={path} fill={leg.side > 0 ? dark : color}/>;
     const pad = panda ? "#C18C91" : "#FFCB8E";
     return <g key={leg.name} data-paw={leg.name} transform={transform}>
@@ -105,8 +106,8 @@ function Cub({ panda }: { panda: boolean }) {
   });
   return <>
     <defs>
-      <Shade id={id} light={panda ? "#FFFFFF" : "#EFA755"} dark={panda ? "#F0E7D9" : "#B75C2D"}/>
-      <Shade id={id+"-dark"} light={panda ? "#484857" : "#DB883E"} dark={panda ? "#282837" : "#A25129"}/>
+      <Shade id={id} light={black ? "#666983" : panda ? "#FFFFFF" : "#EFA755"} dark={black ? "#28273c" : panda ? "#F0E7D9" : "#B75C2D"}/>
+      <Shade id={id+"-dark"} light={black ? "#50526a" : panda ? "#484857" : "#DB883E"} dark={black ? "#252337" : panda ? "#282837" : "#A25129"}/>
       <clipPath id={id+"-body"}><ellipse rx="48" ry="34"/></clipPath>
       <clipPath id={id+"-grip"}><rect data-grip-mask="" x={frame.maskX} y="-32" width="192" height="192"/></clipPath>
     </defs>
@@ -127,14 +128,14 @@ function Cub({ panda }: { panda: boolean }) {
             <path fill={dark} d="M-53-47C-23-35 30-50 48-32C13-12 26 9 15 31Q-9 44-24 25C-25-4-18-25-53-28Z"/>
           </g>}
           <g data-cub="bib" transform={frame.bib}>
-            {panda ? <ellipse cy="18" rx="34" ry="26" fill={fur}/> :
+            {black ? null : panda ? <ellipse cy="18" rx="34" ry="26" fill={fur}/> :
               <path fill="#FFE1A6" d="M-31-14Q-21-14-9-8L-11-13L1-9L13-14L11-9L30-14C24-1 38 5 29 21Q2 42-28 22Q-37 12-31-14Z" />}
           </g>
           {!panda && <path fill="#FFC470" opacity=".64" d="M-32-21Q-21-32-4-30L-13-28L-8-27Q-24-25-32-21ZM23-22l6 2-1-4 8 8Z"/>}
         </g>
       </g>
       <g data-rear="" opacity={frame.rear}>
-        <path data-haunch={petLegs[0].name} d={frame.limbs[0].haunch} fill={frame.limbs[0].color}/>
+        <path data-haunch={petLegs[0].name} d={frame.limbs[0].haunch} fill={black ? "#252337" : frame.limbs[0].color}/>
         <use href={"#"+id+"-back-foot"}/>
       </g>
       <path data-haunch={petLegs[2].name} d={frame.limbs[2].haunch} fill={dark}/>
@@ -142,6 +143,7 @@ function Cub({ panda }: { panda: boolean }) {
       <use data-front-copy="" opacity={frame.farArm} href={"#"+id+"-far-arm"}/>
       {limbs(false,false,1)}
       <g data-cub="head" transform={frame.head}>
+        {black && <path d="M-18 26Q0 40 18 26Q16 40 0 47Q-16 40-18 26" fill="#fff2d7"/>}
         <Joint part="head">
           <Ears fur={fur} dark={dark} panda={panda}/>
           {panda ? <PandaFace/> : <BrownFace fur={fur}/>}
@@ -161,5 +163,5 @@ function Cub({ panda }: { panda: boolean }) {
   </>;
 }
 
-export function Bear() { return <Cub panda={false} />; }
+export function Bear({ black = false }: { black?: boolean } = {}) { return <Cub panda={false} black={black} />; }
 export function Panda() { return <Cub panda />; }

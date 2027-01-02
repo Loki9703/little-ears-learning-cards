@@ -49,6 +49,9 @@ const joints = {
   roosterBeak: (_, pivot) => `translate(${25 * pivot} ${3 * pivot}) scale(${1 - .21 * pivot} 1) skewY(${13 * pivot})`,
   lowerBeak: p => `rotate(${-22 * p.mouth})`,
   wattle: (p, pivot) => `translate(${18 * pivot} 0) rotate(${-p.mouth * 10 + p.tail * 60})`,
+  // The zebra's poll moves 30 units towards the centre over the 45 units
+  // from the shoulder to the head. Keep the base at y=70 fixed mid-turn.
+  zebraNeck: (_, pivot) => `translate(0 70) matrix(1 0 ${-2*pivot/3} 1 0 0) translate(0 -70)`,
   // Swing the foal's long nose under its eyes as it turns towards us.
   horseBridge: (_, pivot) => `translate(${10 * pivot} 0) skewX(${30 * pivot})`,
   horseEye: (_, pivot) => `translate(${16 * pivot} 0)`,
@@ -95,7 +98,7 @@ export type JointName = keyof typeof joints;
 const gooseFace = new Set<JointName>(["gooseEye", "farEye", "gooseBill", "gooseUpper", "gooseKnob"]);
 
 export function bindJoints(svg: SVGSVGElement) {
-  const species = svg.getAttribute("data-species");
+  const species = svg.getAttribute("data-species") ?? svg.getAttribute("data-rig");
   const bear = species === "bear" || species === "panda" ? bindBear(svg, species === "panda") : null;
   const monkey = species === "monkey" ? bindMonkey(svg) : null;
   const lamb = species === "sheep" ? bindLamb(svg) : null;

@@ -199,19 +199,26 @@ function GoldfishFin({ fin, far = false }: { fin: string; far?: boolean }) {
   </Joint>;
 }
 
-export function Fish() {
+const goldfishColors = {
+  orange: ["#FFE875", "#FFAD23", "#FF7B1E", "#F95523", "#ED491E", "#FF7223", "#FF9E4D"],
+  pearl: ["#FFFBDB", "#FFFDF3", "#FFEEE0", "#FFC5AE", "#EB4937", "#FF6D4B", "#FF9F6D"],
+  honey: ["#FFFFAB", "#FFDF44", "#FFB41D", "#F18815", "#F37B15", "#FFAD21", "#FFDF65"],
+};
+
+export function Fish({ color = "orange" }: { color?: keyof typeof goldfishColors } = {}) {
   const id = useId();
   const fin = `url(#${id}-fin)`;
+  const [belly, side, back, crown, base, mid, tip] = goldfishColors[color];
   const body = "M5 66C5 46 21 29 41 29C65 29 70 49 80 57Q85 63 80 71C73 81 69 100 42 101C21 102 5 86 5 66Z";
   return <>
     <defs>
       <radialGradient id={id} cx=".39" cy=".83" r=".81">
-        <stop stopColor="#FFE875" /><stop offset=".53" stopColor="#FFAD23" />
-        <stop offset=".84" stopColor="#FF7B1E" /><stop offset="1" stopColor="#F95523" />
+        <stop stopColor={belly} /><stop offset=".53" stopColor={side} />
+        <stop offset=".84" stopColor={back} /><stop offset="1" stopColor={crown} />
       </radialGradient>
       <linearGradient id={`${id}-fin`} x1="0" x2="1" y1=".4" y2=".6">
-        <stop stopColor="#ED491E" /><stop offset=".55" stopColor="#FF7223" />
-        <stop offset="1" stopColor="#FF9E4D" />
+        <stop stopColor={base} /><stop offset=".55" stopColor={mid} />
+        <stop offset="1" stopColor={tip} />
       </linearGradient>
       <clipPath id={`${id}-body`}><path d={body} /></clipPath>
     </defs>
@@ -228,12 +235,16 @@ export function Fish() {
       <GoldfishFin fin={fin} far />
       <path fill={`url(#${id})`} d={body} />
       <g clipPath={`url(#${id}-body)`}>
-        <path fill="#FFE59A" d="M5 76C22 94 59 95 77 77L76 105H5Z" />
+        {color === "pearl" && <>
+          <path fill="#FA5132" d="M6 55Q13 52 17 47C25 40 39 53 47 41Q53 32 45 25H12Z" />
+          <path fill="#FF7045" d="M60 34C50 43 67 46 60 56Q55 66 67 71Q71 80 85 76V36Z" />
+        </>}
+        <path fill={color === "pearl" ? "#FFDCC9" : "#FFE59A"} d="M5 76C22 94 59 95 77 77L76 105H5Z" />
         <path fill="#FFF4C5" d="M8 81Q34 104 68 87Q34 119 8 81Z" />
         <Joint part="fishScales">
           <path fill="none" stroke="#E76623" strokeWidth="1.8" strokeLinecap="round" d="M40 50Q50 61 40 74" />
           <path fill="none" stroke="#FFDB65" strokeWidth="1.7" strokeLinecap="round" d="M44 52Q51 61 44 70" />
-          <g fill="#FFCE45" stroke="#FFE580" strokeWidth="1.15" strokeLinecap="round" opacity=".88">
+          <g fill={color === "pearl" ? "#FF9B70" : "#FFCE45"} stroke={color === "pearl" ? "#FFF5D7" : "#FFE580"} strokeWidth="1.15" strokeLinecap="round" opacity=".88">
             <path d="M49 45c6 0 6 9 0 9M51 58c6 0 6 9 0 9M59 51c6 0 6 9 0 9M60 64c6 0 6 9 0 9M69 58c6 0 6 9 0 9" />
           </g>
           <path fill="#FFF2A2" d="M57 39Q57 44 62 44Q57 44 57 49Q57 44 52 44Q57 44 57 39Z" />

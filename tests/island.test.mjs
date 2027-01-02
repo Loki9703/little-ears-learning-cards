@@ -298,4 +298,8 @@ test("rotation recomputes the selected view and a second touch on the toolbar ca
   pointer("pointerdown");
   pointer("pointerup");
   assert.equal(taps, 1);
+  const scale = view.scale;
+  camera.centerOn({ x: lion.x - 60, y: lion.y });
+  assert.equal(view.x, lion.x - 60);
+  assert.equal(view.scale, scale);
 });

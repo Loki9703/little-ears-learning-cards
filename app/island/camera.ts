@@ -6,6 +6,7 @@ import {
 } from "./world";
 
 const center = { x: island.width / 2, y: island.height / 2 };
+const islandViews = { center, overview, detail, startCamera, constrain, moveCamera };
 type Framing = (screen: Screen) => Camera;
 export type MapPress = (() => void) & {
   paint?: (point: Point) => void;
@@ -13,14 +14,19 @@ export type MapPress = (() => void) & {
   onPaintEnd?: () => void;
 };
 
-export function islandCamera(
+// Both parks use the same touch anchors, cancellation and rotation handling.
+// Each supplies its own map extents and named views.
+export function createMapCamera(
   field: HTMLElement,
   reduced: MediaQueryList,
   onView: (camera: Camera, screen: Screen, settled: boolean) => void,
-  pick: (point: Point, scale: number) => MapPress,
+  pick: (point: Point, scale: number, target: EventTarget | null) => MapPress,
+  views: typeof islandViews = islandViews,
+  onManual?: () => void,
 ) {
-  const layer = field.querySelector<HTMLElement>(".island-world")!;
-  const ring = field.querySelector<HTMLElement>(".island-hold")!;
+  const { center, overview, detail, startCamera, constrain, moveCamera } = views;
+  const layer = field.querySelector<HTMLElement>(".island-world, [data-map-layer]")!;
+  const ring = field.querySelector<HTMLElement>(".island-hold");
   let screen = { width: field.clientWidth, height: field.clientHeight };
   let camera = startCamera(screen);
   let destination = camera;
@@ -92,7 +98,7 @@ export function islandCamera(
 
   function endStroke() {
     clearTimeout(hold);
-    ring.hidden = true;
+    if (ring) ring.hidden = true;
     brush = undefined;
     delete field.dataset.painting;
   }
@@ -125,9 +131,9 @@ export function islandCamera(
     dragged = touches.size > 1;
     resetAnchor();
     // A moving animal may have left the contact point before a small hand lifts.
-    tap = dragged ? undefined : pick(anchor, camera.scale);
+    tap = dragged ? undefined : pick(anchor, camera.scale, e.target);
     // Outside the drawing page only a deliberate hold starts a brush.
-    if (tap?.paint) {
+    if (tap?.paint && ring) {
       ring.style.left = e.clientX + "px";
       ring.style.top = e.clientY + "px";
       ring.hidden = false;
@@ -148,7 +154,7 @@ export function islandCamera(
     if (!dragged && Math.hypot(point.x - start.x, point.y - start.y) < (e.pointerType === "mouse" ? 6 : tapSlop)) return;
     if (tap?.drawOnSwipe && tap.paint && !span && !locked) {
       clearTimeout(hold);
-      ring.hidden = true;
+      if (ring) ring.hidden = true;
       brush = tap;
       tap = undefined;
       field.dataset.painting = "true";
@@ -157,6 +163,7 @@ export function islandCamera(
     }
     dragged = true;
     if (locked) return;
+    if (!field.dataset.dragging) onManual?.();
     field.dataset.dragging = "true";
     go(moveCamera(screen, anchor, point, span ? scale * distance / span : scale), false);
   }
@@ -176,6 +183,7 @@ export function islandCamera(
   function wheel(e: WheelEvent) {
     e.preventDefault();
     if (locked) return;
+    onManual?.();
     const point = { x: e.clientX, y: e.clientY };
     const delta = e.deltaY * (e.deltaMode ? 18 : 1);
     const factor = Math.exp(Math.max(-.55, Math.min(.55, -delta * .0025)));
@@ -200,6 +208,7 @@ export function islandCamera(
       case "Home": case "0": fit(); break;
       default: return;
     }
+    onManual?.();
     e.preventDefault();
   }
   draw(camera);
@@ -227,6 +236,7 @@ export function islandCamera(
   document.defaultView?.addEventListener("blur", cancelGesture);
   return {
     fit, focus, zoom, cancelGesture, frame: (target: Framing) => go(target),
+    centerOn(point: Point) { go({ x:point.x, y:point.y, scale:camera.scale }); },
     get flying() { return !!flight; },
     // A manual pan, zoom, or a new destination replaces the framing. Never
     // pull the map back to a moving target after a child takes over.
@@ -260,3 +270,5 @@ export function islandCamera(
     },
   };
 }
+
+export { createMapCamera as islandCamera };

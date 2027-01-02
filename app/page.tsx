@@ -5,6 +5,8 @@ import DinosaurValley from "./valley/DinosaurValley";
 import AnimalZoo from "./zoo/AnimalZoo";
 import AnimalMap, { MapIcon } from "./island/AnimalMap";
 import { FireworkDoor } from "./island/StarWalk";
+import Shangfangshan from "./shangfangshan/Shangfangshan";
+import { Friend } from "./shangfangshan/Friends";
 import TrafficTown from "./town/TrafficTown";
 import FruitOrchard from "./orchard/FruitOrchard";
 import { Family } from "./play/Family";
@@ -148,11 +150,16 @@ for (const { items } of Object.values(categories)) {
   }
 }
 
+function mapShortcut(hash: string) {
+  return hash === "#island" ? "island" : hash === "#shangfangshan" ? "shangfangshan" : null;
+}
+
 export default function Home() {
   const [category, setCategory] = useState<CategoryKey>("animals");
   const [index, setIndex] = useState(0);
-  const [mapOpen, setMapOpen] = useState<"island" | "fireworks" | null>(null);
+  const [mapOpen, setMapOpen] = useState<ReturnType<typeof mapShortcut> | "fireworks">(null);
   const mapDoor = useRef<HTMLButtonElement>(null);
+  const forestDoor = useRef<HTMLButtonElement>(null);
   const fireworkDoor = useRef<HTMLButtonElement>(null);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [lessonOn, setLessonOn] = useState(false);
@@ -195,10 +202,10 @@ export default function Home() {
     setPlayStage(null);
   };
 
-  // A family can bookmark the island without changing the normal card flow.
+  // A family can bookmark either map without changing the normal card flow.
   // Fragments also work with static hosts and leave the server markup intact.
   const enterShortcut = useEffectEvent(() => {
-    const enter = window.location.hash === "#island" ? "island" : null;
+    const enter = mapShortcut(window.location.hash);
     if (enter === mapOpen) return;
     cancelPlayback();
     if (enter && category !== "animals") {
@@ -209,9 +216,9 @@ export default function Home() {
   });
   useEffect(() => {
     const sync = (event: HashChangeEvent) => {
-      if (window.location.hash === "#island" || event.oldURL.endsWith("#island")) enterShortcut();
+      if (mapShortcut(window.location.hash) || mapShortcut(new URL(event.oldURL).hash)) enterShortcut();
     };
-    const frame = window.location.hash === "#island" ? requestAnimationFrame(() => enterShortcut()) : 0;
+    const frame = mapShortcut(window.location.hash) ? requestAnimationFrame(() => enterShortcut()) : 0;
     window.addEventListener("hashchange", sync);
     return () => {
       if (frame) cancelAnimationFrame(frame);
@@ -401,23 +408,29 @@ export default function Home() {
             onClick={() => { cancelPlayback(); setMapOpen("island"); }}>
             <MapIcon />大地图
           </button>
+          <button ref={forestDoor} type="button" className="sf-door" aria-label="上方山森林动物世界"
+            onClick={() => { cancelPlayback(); setMapOpen("shangfangshan"); }}>
+            <Friend id="shanTiger"/>上方山
+          </button>
           <FireworkDoor ref={fireworkDoor} open={() => { cancelPlayback(); setMapOpen("fireworks"); }}/>
         </>
       } />
     );
+    const leaveMap = () => {
+      cancelPlayback();
+      if (mapShortcut(window.location.hash)) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      }
+      setMapOpen(null);
+      const opener = mapOpen === "shangfangshan" ? forestDoor : mapOpen === "fireworks" ? fireworkDoor : mapDoor;
+      requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
+    };
     return (
       <>
-        {mapOpen && <AnimalMap key={mapOpen} {...explorer} fireworksOnly={mapOpen === "fireworks"}
-          onListen={next => { void playAudio(items[next]); }}
-          onExit={() => {
-            cancelPlayback();
-            if (window.location.hash === "#island") {
-              window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-            }
-            setMapOpen(null);
-            const opener = mapOpen === "fireworks" ? fireworkDoor : mapDoor;
-            requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
-          }} />}
+        {mapOpen === "shangfangshan"
+          ? <Shangfangshan speakerOn={speakerOn} onSound={toggleSpeaker} onExit={leaveMap}/>
+          : mapOpen && <AnimalMap key={mapOpen} {...explorer} fireworksOnly={mapOpen === "fireworks"}
+            onListen={next => { void playAudio(items[next]); }} onExit={leaveMap}/>}
         <Activity mode={mapOpen ? "hidden" : "visible"}>{zoo}</Activity>
       </>
     );
